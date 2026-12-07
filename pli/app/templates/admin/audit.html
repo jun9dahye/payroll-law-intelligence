@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}감사 로그{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>감사 로그</h1><div class="sub">모든 등록·수정·승인·상태 변경·내보내기·AI 호출 기록 (수정·삭제 불가)</div></div>
+  <form class="d-flex gap-2"><input name="entity" class="form-control form-control-sm" placeholder="entity" value="{{ request.args.get('entity','') }}"><input name="action" class="form-control form-control-sm" placeholder="action" value="{{ request.args.get('action','') }}"><button class="btn btn-sm btn-secondary">검색</button></form></div>
+<div class="card mb-3"><table class="table mb-0"><thead><tr><th>#</th><th>일시</th><th>사용자</th><th>행위</th><th>대상</th><th>변경 전</th><th>변경 후</th><th>IP</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.id }}</td><td class="text-nowrap">{{ r.created_at }}</td><td>{{ r.actor.name if r.actor else '-' }}</td><td><b>{{ r.action }}</b></td><td>{{ r.entity }} {{ r.entity_id or '' }}</td>
+  <td class="small text-muted" style="max-width:260px;word-break:break-all">{{ (r.before_json or '')[:200] }}</td><td class="small" style="max-width:300px;word-break:break-all">{{ (r.after_json or '')[:240] }}</td><td class="small">{{ r.ip or '' }}</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="card"><div class="card-header">AI 호출 기록</div><table class="table mb-0"><thead><tr><th>#</th><th>일시</th><th>대상</th><th>방식</th><th>모델</th><th>프롬프트</th><th>토큰(입/출)</th><th>지연</th><th>오류</th></tr></thead><tbody>
+{% for a in ai_rows %}<tr><td>{{ a.id }}</td><td class="text-nowrap">{{ a.created_at }}</td><td>{{ a.target_type }} {{ a.target_id or '' }}</td><td>{{ a.provider }}</td><td>{{ a.model }}</td><td>{{ a.prompt_version }}</td><td>{{ a.tokens_in or '-' }}/{{ a.tokens_out or '-' }}</td><td>{{ a.latency_ms or '-' }}ms</td><td class="small text-danger">{{ a.error or '' }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

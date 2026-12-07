@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>{{ c.name }}</h1><div class="sub">{{ c.code }} · {{ c.size_band }} {{ c.headcount }}명 · {{ c.industry }} · 급여 {{ c.pay_period_rule }} {{ c.pay_day }}일 · ERP {{ c.erp_product or '-' }} · 프로필 v{{ c.version_no }}</div></div>
+  {% if can_edit %}<a href="{{ url_for('clients.edit', cid=c.id) }}" class="btn btn-sm btn-outline-secondary">기본정보 수정</a>{% endif %}</div>
+<ul class="nav nav-tabs mb-3">
+  {% for k, v in [('info','기본정보'),('pay','급여 항목'),('rules','규정'),('erp','ERP 설정값'),('cases','대표 케이스'),('import','업로드'),('versions','버전 이력')] %}
+  <li class="nav-item"><a class="nav-link {{ 'active' if tab == k }}" href="{{ url_for('clients.detail', cid=c.id, tab=k) }}">{{ v }}</a></li>{% endfor %}
+</ul>
+
+{% if tab == 'info' %}
+<div class="card p-4"><dl class="row mb-0">
+  <dt class="col-sm-2">근로 형태</dt><dd class="col-sm-10">{{ c.work_types }}</dd>
+  <dt class="col-sm-2">ERP</dt><dd class="col-sm-10">{{ c.erp_product or '-' }} {{ c.erp_version or '' }}</dd>
+  <dt class="col-sm-2">담당자</dt><dd class="col-sm-10">{{ c.assignments|map(attribute='user.name')|join(', ') or '-' }}</dd>
+  <dt class="col-sm-2">특이사항</dt><dd class="col-sm-10">{{ c.notes or '-' }}</dd>
+</dl></div>
+
+{% elif tab == 'pay' %}
+<div class="card">
+<table class="table mb-0">
+  <thead><tr><th>코드</th><th>항목명</th><th>구분</th><th>월 지급액</th><th>과세</th><th>비과세 유형</th><th>통상임금</th><th>지급 조건</th><th>계산식</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for p in c.pay_items %}{% set F = 'pi' ~ p.id %}
+  <tr>
+    <td><input form="{{ F }}" name="code" class="form-control form-control-sm" value="{{ p.code }}" style="width:70px"></td>
+    <td><input form="{{ F }}" name="name" class="form-control form-control-sm" value="{{ p.name }}"></td>
+    <td><select form="{{ F }}" name="category" class="form-select form-select-sm">{% for k in PAY_CATEGORIES %}<option {{ 'selected' if p.category == k }}>{{ k }}</option>{% endfor %}</select></td>
+    <td><input form="{{ F }}" name="amount" class="form-control form-control-sm text-end" value="{{ p.amount|won }}" style="width:110px"></td>
+    <td><input form="{{ F }}" type="checkbox" name="is_taxable" value="1" {{ 'checked' if p.is_taxable }}></td>
+    <td><select form="{{ F }}" name="nontax_code" class="form-select form-select-sm">{% for k, v in NONTAX_CODES.items() %}<option value="{{ k }}" {{ 'selected' if p.nontax_code == k }}>{{ v }}</option>{% endfor %}</select></td>
+    <td><input form="{{ F }}" type="checkbox" name="in_ordinary_wage" value="1" {{ 'checked' if p.in_ordinary_wage }}></td>
+    <td><input form="{{ F }}" name="pay_condition" class="form-control form-control-sm" value="{{ p.pay_condition or '' }}"></td>
+    <td><input form="{{ F }}" name="formula" class="form-control form-control-sm" value="{{ p.formula or '' }}"></td>
+    {% if can_edit %}<td class="text-nowrap"><form id="{{ F }}" method="post" action="{{ url_for('clients.save_pay_item', cid=c.id) }}" class="d-inline">{{ ui.csrf() }}<input type="hidden" name="id" value="{{ p.id }}"><button class="btn btn-sm btn-primary">저장</button> <button name="delete" value="1" class="btn btn-sm btn-light" onclick="return confirm('삭제할까요?')">삭제</button></form></td>{% endif %}
+  </tr>
+  {% endfor %}
+  {% if can_edit %}
+  {% set F = 'pinew' %}<tr style="background:var(--et-orange-soft)">
+    <td><input form="{{ F }}" name="code" class="form-control form-control-sm" placeholder="코드" style="width:70px"></td>
+    <td><input form="{{ F }}" name="name" class="form-control form-control-sm" placeholder="새 항목" required></td>
+    <td><select form="{{ F }}" name="category" class="form-select form-select-sm">{% for k in PAY_CATEGORIES %}<option>{{ k }}</option>{% endfor %}</select></td>
+    <td><input form="{{ F }}" name="amount" class="form-control form-control-sm" placeholder="0" style="width:110px"></td>
+    <td><input form="{{ F }}" type="checkbox" name="is_taxable" value="1" checked></td>
+    <td><select form="{{ F }}" name="nontax_code" class="form-select form-select-sm">{% for k, v in NONTAX_CODES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></td>
+    <td><input form="{{ F }}" type="checkbox" name="in_ordinary_wage" value="1" checked></td>
+    <td><input form="{{ F }}" name="pay_condition" class="form-control form-control-sm"></td><td><input form="{{ F }}" name="formula" class="form-control form-control-sm"></td>
+    <td><form id="pinew" method="post" action="{{ url_for('clients.save_pay_item', cid=c.id) }}">{{ ui.csrf() }}<button class="btn btn-sm btn-primary">추가</button></form></td></tr>
+  {% endif %}
+  </tbody>
+</table></div>
+
+{% elif tab == 'rules' %}
+{% for r in c.rules %}
+<form method="post" action="{{ url_for('clients.save_rule', cid=c.id) }}" class="card p-3 mb-2">{{ ui.csrf() }}<input type="hidden" name="id" value="{{ r.id }}">
+  <div class="row g-2">
+    <div class="col-md-2"><select name="rule_type" class="form-select form-select-sm">{% for k, v in RULE_TYPES.items() %}<option value="{{ k }}" {{ 'selected' if r.rule_type == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><textarea name="content_text" class="form-control form-control-sm" rows="2">{{ r.content_text or '' }}</textarea></div>
+    <div class="col-md-3">{% for k, v in r.params.items() %}<div class="d-flex gap-1 mb-1"><input name="param_key" class="form-control form-control-sm" value="{{ k }}"><input name="param_value" class="form-control form-control-sm" value="{{ v }}"></div>{% endfor %}
+      <div class="d-flex gap-1"><input name="param_key" class="form-control form-control-sm" placeholder="파라미터(예: rate)"><input name="param_value" class="form-control form-control-sm" placeholder="값(예: 50)"></div></div>
+    {% if can_edit %}<div class="col-md-1 d-flex flex-column gap-1"><button class="btn btn-sm btn-primary">저장</button><button name="delete" value="1" class="btn btn-sm btn-light">삭제</button></div>{% endif %}
+  </div></form>
+{% endfor %}
+{% if can_edit %}
+<form method="post" action="{{ url_for('clients.save_rule', cid=c.id) }}" class="card p-3" style="background:var(--et-orange-soft)">{{ ui.csrf() }}
+  <div class="row g-2"><div class="col-md-2"><select name="rule_type" class="form-select form-select-sm">{% for k, v in RULE_TYPES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><textarea name="content_text" class="form-control form-control-sm" rows="2" placeholder="규정 내용"></textarea></div>
+    <div class="col-md-3 d-flex gap-1"><input name="param_key" class="form-control form-control-sm" placeholder="rate / monthly_hours"><input name="param_value" class="form-control form-control-sm" placeholder="값"></div>
+    <div class="col-md-1"><button class="btn btn-sm btn-primary w-100">추가</button></div></div></form>
+<p class="small text-muted mt-2">연장·야간근로 가산율은 파라미터 <code>rate</code>(%)로 입력하면 영향 분석에서 자동 비교합니다.</p>
+{% endif %}
+
+{% elif tab == 'erp' %}
+<div class="card">
+<table class="table mb-0">
+  <thead><tr><th>표준 키</th><th>설명</th><th>현재 설정값</th><th>ERP 내부 항목</th><th>확인일</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for k, meta in catalog.items() if meta.kind in ('rate','limit','floor','client') %}
+  {% set s = c.setting(k) %}
+  {% set F = 'es' ~ loop.index %}<tr>
+    <td><code>{{ k }}</code></td><td>{{ meta.label }} <small class="text-muted">({{ meta.unit }})</small></td>
+    <td><input form="{{ F }}" name="setting_value" class="form-control form-control-sm" value="{{ s.setting_value if s else '' }}" placeholder="미등록" style="width:130px"></td>
+    <td><input form="{{ F }}" name="erp_native_key" class="form-control form-control-sm" value="{{ s.erp_native_key if s and s.erp_native_key else '' }}"></td>
+    <td><input form="{{ F }}" type="date" name="verified_on" class="form-control form-control-sm" value="{{ s.verified_on if s and s.verified_on else '' }}"></td>
+    {% if can_edit %}<td class="text-nowrap"><form id="{{ F }}" method="post" action="{{ url_for('clients.save_setting', cid=c.id) }}" class="d-inline">{{ ui.csrf() }}<input type="hidden" name="setting_key" value="{{ k }}"><button class="btn btn-sm btn-primary">저장</button>{% if s %} <button name="delete" value="1" class="btn btn-sm btn-light">삭제</button>{% endif %}</form></td>{% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="small text-muted mt-2">ERP 설정은 이 시스템에서 기록만 합니다. 실제 ERP는 자동으로 변경하지 않습니다.</p>
+
+{% elif tab == 'cases' %}
+<div class="notice-box teal mb-3">시뮬레이션용 <b>대표 케이스</b>입니다. 실명·주민번호 대신 직급·급여 구간으로 입력하세요. 수당은 한 줄에 <code>항목명|월금액|비과세코드|통상임금(Y/N)</code> (비과세코드: meal, childcare, car, research 또는 비움)</div>
+{% for s in c.sample_cases + [None] %}
+<form method="post" action="{{ url_for('clients.save_case', cid=c.id) }}" class="card p-3 mb-2" {% if not s %}style="background:var(--et-orange-soft)"{% endif %}>{{ ui.csrf() }}
+  {% if s %}<input type="hidden" name="id" value="{{ s.id }}">{% endif %}
+  <div class="row g-2">
+    <div class="col-md-2"><label class="small">케이스명</label><input name="label" class="form-control form-control-sm" value="{{ s.label if s else '' }}" placeholder="사원(3천만원)" {{ 'required' if not s }}></div>
+    <div class="col-md-2"><label class="small">기본급(월)</label><input name="base" class="form-control form-control-sm" value="{{ s.pay.base|won if s else '' }}"></div>
+    <div class="col-md-1"><label class="small">소정근로시간</label><input name="monthly_hours" class="form-control form-control-sm" value="{{ s.pay.monthly_hours if s else 209 }}"></div>
+    <div class="col-md-1"><label class="small">공제 가족</label><input name="dependents" class="form-control form-control-sm" value="{{ s.dependents if s else 1 }}"></div>
+    <div class="col-md-1"><label class="small">인원 가중</label><input name="headcount_weight" class="form-control form-control-sm" value="{{ s.headcount_weight if s else 1 }}"></div>
+    <div class="col-md-4"><label class="small">수당</label><textarea name="allowances" class="form-control form-control-sm" rows="2">{% if s %}{% for a in s.pay.allowances %}{{ a.name }}|{{ a.amount }}|{{ a.nontax_code }}|{{ 'Y' if a.in_ordinary else 'N' }}
+{% endfor %}{% endif %}</textarea></div>
+    {% if can_edit %}<div class="col-md-1 d-flex flex-column gap-1 justify-content-end"><button class="btn btn-sm btn-primary">{{ '저장' if s else '추가' }}</button>{% if s %}<button name="delete" value="1" class="btn btn-sm btn-light">삭제</button>{% endif %}</div>{% endif %}
+  </div></form>
+{% endfor %}
+
+{% elif tab == 'import' %}
+<div class="card p-4">
+  <h6>Excel / PDF 업로드</h6>
+  <p class="small text-muted">Excel은 <a href="{{ url_for('clients.template') }}">표준 템플릿</a>을 사용하세요. PDF(급여 규정·취업규칙)는 개인정보를 가린 뒤 AI가 항목을 추출하며, 담당자가 확인한 항목만 반영됩니다.</p>
+  {% if can_edit %}<form method="post" enctype="multipart/form-data" action="{{ url_for('clients.upload', cid=c.id) }}" class="d-flex gap-2">{{ ui.csrf() }}
+    <input type="file" name="file" accept=".xlsx,.pdf" class="form-control" required><button class="btn btn-primary text-nowrap">업로드</button></form>{% endif %}
+  <h6 class="mt-4">최근 업로드</h6>
+  <table class="table table-soft mb-0"><thead><tr><th>#</th><th>파일</th><th>유형</th><th>상태</th><th>일시</th></tr></thead><tbody>
+  {% for j in jobs %}<tr><td>{{ j.id }}</td><td><a href="{{ url_for('clients.review_import', cid=c.id, jid=j.id) }}">{{ j.filename }}</a></td><td>{{ j.kind }}</td><td>{{ {'DRAFT':'확인 대기','APPLIED':'반영','DISCARDED':'폐기'}[j.status] }}</td><td>{{ j.created_at[:16] }}</td></tr>
+  {% else %}<tr><td colspan="5" class="text-muted text-center">업로드 이력이 없습니다.</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+
+{% elif tab == 'versions' %}
+<div class="card"><table class="table mb-0"><thead><tr><th>버전</th><th>변경 사유</th><th>변경자</th><th>일시</th><th></th></tr></thead><tbody>
+{% for v in versions %}<tr><td>v{{ v.version_no }}</td><td>{{ v.change_reason }}</td><td>{{ v.user.name if v.user else '-' }}</td><td>{{ v.created_at[:16] }}</td><td><a href="{{ url_for('clients.version', cid=c.id, vno=v.version_no) }}">스냅샷</a></td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+{% endblock %}

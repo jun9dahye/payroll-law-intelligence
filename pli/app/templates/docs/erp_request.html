@@ -1,0 +1,10 @@
+{% set title = "ERP 변경 요청서" %}{% include "docs/_head.html" %}
+<p>아래 항목의 ERP 급여 설정 변경을 요청합니다. <b>ERP는 자동으로 변경되지 않으며</b>, 담당자가 반영 후 테스트 급여 결과를 대조해 검수 완료 처리합니다.</p>
+<table><tr><th>No</th><th>설정 항목</th><th>ERP 내부 항목</th><th>현재값</th><th>변경값</th><th>적용 귀속월</th><th>근거 조항</th></tr>
+{% for i in impacts if i.verdict in ('CHANGE_REQUIRED','CHANGE_RECOMMENDED') %}{% set s = client.setting(i.change_item.target_key) %}
+<tr><td>{{ loop.index }}</td><td>{{ label(i.change_item.target_key) }}</td><td>{{ s.erp_native_key if s and s.erp_native_key else '-' }}</td><td>{{ i.current_value or '-' }}</td><td><b>{{ i.required_value }}</b></td><td>{{ i.first_pay_month }}</td><td>{{ i.change_item.article.article_ref }}</td></tr>
+{% else %}<tr><td colspan="7">변경 요청 항목 없음</td></tr>{% endfor %}</table>
+<h2>반영·검수 확인</h2>
+<table><tr><th>확인 항목</th><th>담당</th><th>일자</th><th>서명</th></tr>
+<tr><td>ERP 설정값 반영</td><td></td><td></td><td></td></tr><tr><td>테스트 급여 계산 대조</td><td></td><td></td><td></td></tr><tr><td>검수 완료 승인</td><td></td><td></td><td></td></tr></table>
+<p style="font-size:11px;color:#777">{{ disclaimer }}</p>

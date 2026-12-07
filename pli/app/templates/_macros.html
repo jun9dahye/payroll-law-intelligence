@@ -1,0 +1,24 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro verdict(v, label=None) -%}
+<span class="badge-pill {{ v|vclass }}">{{ label or M.VERDICTS.get(v, v) }}</span>
+{%- endmacro %}
+
+{% macro stage(am) -%}
+<span class="badge-pill st-{{ am.stage }}">{{ am.stage_label }}</span>
+{%- if not am.is_confirmed %} <span class="badge-pill tentative">확정 아님</span>{% endif %}
+{%- endmacro %}
+
+{% macro status(s) -%}
+<span class="badge-pill {{ s|sclass }}">{{ M.ACTION_STATUSES.get(s, s) }}</span>
+{%- endmacro %}
+
+{% macro pri(p) -%}
+<span class="badge-pill pri-{{ p }}">{{ {'H':'상','M':'중','L':'하'}.get(p, p) }}</span>
+{%- endmacro %}
+
+{% macro item_status(s) -%}
+{% if s == 'CONFIRMED' %}<span class="badge-pill v-ok">확정</span>
+{% elif s == 'REJECTED' %}<span class="badge-pill v-na">반려</span>
+{% else %}<span class="badge-pill v-exp">초안·승인 대기</span>{% endif %}
+{%- endmacro %}

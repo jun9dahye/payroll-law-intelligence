@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}고객사 {{ '수정' if c.id else '등록' }}{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>고객사 {{ '수정' if c.id else '등록' }}</h1><div class="sub">실제 임직원 개인정보는 입력하지 마세요.</div></div></div>
+<form method="post" class="card p-4">{{ ui.csrf() }}
+  <div class="row g-3">
+    <div class="col-md-2"><label class="form-label">코드 *</label><input name="code" class="form-control" required value="{{ c.code or '' }}"></div>
+    <div class="col-md-4"><label class="form-label">고객사명 *</label><input name="name" class="form-control" required value="{{ c.name or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">사업장 규모</label><select name="size_band" class="form-select">{% for b in SIZE_BANDS %}<option {{ 'selected' if c.size_band == b }}>{{ b }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label">상시근로자 수</label><input type="number" name="headcount" class="form-control" value="{{ c.headcount or 0 }}"></div>
+    <div class="col-md-4"><label class="form-label">업종</label><input name="industry" class="form-control" value="{{ c.industry or '' }}"></div>
+    <div class="col-md-8"><label class="form-label d-block">근로 형태</label>{% for w in WORK_TYPES %}<label class="me-3"><input type="checkbox" name="work_types" value="{{ w }}" {{ 'checked' if w in c.work_type_list }}> {{ w }}</label>{% endfor %}</div>
+    <div class="col-md-2"><label class="form-label">급여 지급일</label><input type="number" min="1" max="31" name="pay_day" class="form-control" value="{{ c.pay_day or 25 }}"></div>
+    <div class="col-md-2"><label class="form-label">지급 기준</label><select name="pay_period_rule" class="form-select"><option {{ 'selected' if c.pay_period_rule == '당월' }}>당월</option><option {{ 'selected' if c.pay_period_rule == '익월' }}>익월</option></select></div>
+    <div class="col-md-4"><label class="form-label">ERP 제품</label><input name="erp_product" class="form-control" value="{{ c.erp_product or '' }}"></div>
+    <div class="col-md-4"><label class="form-label">ERP 버전</label><input name="erp_version" class="form-control" value="{{ c.erp_version or '' }}"></div>
+    <div class="col-12"><label class="form-label">특이사항</label><textarea name="notes" class="form-control" rows="3">{{ c.notes or '' }}</textarea></div>
+    {% if c.id %}<div class="col-12"><label class="form-label">변경 사유</label><input name="reason" class="form-control" placeholder="버전 이력에 남습니다"></div>{% endif %}
+  </div>
+  <div class="mt-4"><button class="btn btn-primary">저장</button> <a href="{{ url_for('clients.detail', cid=c.id) if c.id else url_for('clients.index') }}" class="btn btn-light">취소</a></div>
+</form>
+{% endblock %}

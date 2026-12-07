@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}고객사 관리{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>고객사 관리</h1><div class="sub">급여 규정·ERP 설정 정보 (개발·테스트 단계: 가상 고객사)</div></div>
+  <div class="d-flex gap-2"><a href="{{ url_for('clients.template') }}" class="btn btn-sm btn-outline-secondary">Excel 템플릿</a>
+  {% if current_user.role in ('ADMIN','CONSULTANT') %}<a href="{{ url_for('clients.new') }}" class="btn btn-sm btn-primary">+ 고객사 등록</a>{% endif %}</div>
+</div>
+<div class="card">
+<table class="table mb-0">
+  <thead><tr><th>코드</th><th>고객사</th><th>규모</th><th>업종</th><th>근로 형태</th><th>급여일</th><th>ERP</th><th>담당</th><th>프로필 버전</th></tr></thead>
+  <tbody>
+  {% for c in rows %}
+  <tr><td>{{ c.code }}</td><td><a class="fw-bold" href="{{ url_for('clients.detail', cid=c.id) }}">{{ c.name }}</a></td>
+    <td>{{ c.size_band }} <small class="text-muted">({{ c.headcount }}명)</small></td><td>{{ c.industry or '-' }}</td>
+    <td>{{ c.work_types }}</td><td>{{ c.pay_period_rule }} {{ c.pay_day }}일</td><td>{{ c.erp_product or '-' }} {{ c.erp_version or '' }}</td>
+    <td>{{ c.assignments|map(attribute='user.name')|join(', ') or '-' }}</td><td>v{{ c.version_no }}</td></tr>
+  {% else %}<tr><td colspan="9" class="text-center text-muted py-4">접근 가능한 고객사가 없습니다.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

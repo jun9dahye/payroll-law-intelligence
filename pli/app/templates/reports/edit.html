@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ d.type_label }}{% endblock %}
+{% block content %}
+{% set locked = d.status in ('APPROVED','SENT') %}
+<div class="page-title"><div><h1>{{ d.type_label }}</h1>
+  <div class="sub">{{ d.client.name }} · {{ d.amendment.title }} · v{{ d.version_no }} · <b>{{ d.status_label }}</b>{% if d.approver %} · 승인 {{ d.approver.name }} {{ d.approved_at[:10] }}{% endif %}</div></div>
+  <div class="d-flex gap-2 no-print">
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('reports.export', did=d.id, fmt='docx') }}">DOCX</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('reports.export', did=d.id, fmt='xlsx') }}">XLSX(표)</a>
+    <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ url_for('reports.print_view', did=d.id) }}">PDF(인쇄)</a>
+  </div></div>
+<div class="row g-3">
+  <div class="col-lg-9">
+    <form method="post" id="docform">{{ ui.csrf() }}<input type="hidden" name="content_html" id="content_html">
+      <div class="docbody {{ '' if locked else 'watermark' }}" id="editor" contenteditable="{{ 'false' if locked else 'true' }}">{{ d.content_html|safe }}</div>
+      {% if not locked and current_user.role in ('ADMIN','CONSULTANT') %}<button class="btn btn-primary mt-2" onclick="document.getElementById('content_html').value=document.getElementById('editor').innerHTML">저장 (새 버전)</button>
+      <span class="small text-muted ms-2">본문을 직접 클릭해 수정할 수 있습니다.</span>{% endif %}
+    </form>
+  </div>
+  <div class="col-lg-3">
+    <div class="card p-3 mb-3"><h6>검토·승인</h6>
+      {% if d.status == 'DRAFT' and current_user.role in ('ADMIN','CONSULTANT') %}
+        <form method="post" action="{{ url_for('reports.status', did=d.id) }}">{{ ui.csrf() }}<button name="to" value="REQUESTED" class="btn btn-sm btn-primary w-100">검토 요청</button></form>
+      {% elif d.status == 'REQUESTED' and current_user.role in ('ADMIN','REVIEWER') %}
+        <form method="post" action="{{ url_for('reports.status', did=d.id) }}">{{ ui.csrf() }}
+          <textarea name="comment" class="form-control form-control-sm mb-2" placeholder="의견 (반려 시 필수)"></textarea>
+          <div class="d-flex gap-1"><button name="to" value="APPROVED" class="btn btn-sm btn-primary flex-fill">승인</button><button name="to" value="DRAFT" class="btn btn-sm btn-light flex-fill">반려</button></div></form>
+      {% elif d.status == 'APPROVED' and current_user.role in ('ADMIN','CONSULTANT') %}
+        <form method="post" action="{{ url_for('reports.status', did=d.id) }}">{{ ui.csrf() }}<button name="to" value="SENT" class="btn btn-sm btn-secondary w-100">발송 완료 처리</button></form>
+      {% else %}<div class="small text-muted">현재 상태: {{ d.status_label }}</div>{% endif %}
+    </div>
+    <div class="card p-3"><h6>버전 이력</h6>
+      <ul class="small mb-0 ps-3">{% for v in versions %}<li>v{{ v.version_no }} · {{ v.created_at[:16] }}</li>{% endfor %}</ul></div>
+  </div>
+</div>
+{% endblock %}

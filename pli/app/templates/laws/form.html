@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}개정 법령 {{ '수정' if am.id else '등록' }}{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>개정 법령 {{ '수정' if am.id else '등록' }}</h1><div class="sub">공식 출처 URL·기관은 필수입니다. 조문은 조/항 단위로 개정 전·후를 나눠 입력하세요.</div></div></div>
+<form method="post" class="card p-4">
+  {{ ui.csrf() }}
+  <div class="row g-3">
+    <div class="col-md-5"><label class="form-label">법령명 (수집 대상)</label>
+      <input name="law_name" class="form-control" list="srcs" value="{{ am.source.law_name if am.source else '' }}" placeholder="예: 소득세법 시행령">
+      <datalist id="srcs">{% for s in sources %}<option value="{{ s.law_name }}">{% endfor %}</datalist></div>
+    <div class="col-md-2"><label class="form-label">법령 유형</label>
+      <select name="law_type" class="form-select">{% for t in ['법률','시행령','시행규칙','고시','행정해석'] %}<option {{ 'selected' if am.source and am.source.law_type == t }}>{{ t }}</option>{% endfor %}</select></div>
+    <div class="col-md-5"><label class="form-label">개정 건명 *</label><input name="title" class="form-control" required value="{{ am.title or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">진행 상태 *</label>
+      <select name="stage" class="form-select">{% for k, v in M.LAW_STAGES.items() %}<option value="{{ k }}" {{ 'selected' if am.stage == k }}>{{ v }}{{ ' (미확정)' if k in ('PREANNOUNCE','PASSED') }}</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label">공포번호</label><input name="promulgation_no" class="form-control" value="{{ am.promulgation_no or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">공포일</label><input type="date" name="promulgated_on" class="form-control" value="{{ am.promulgated_on or '' }}"></div>
+    <div class="col-md-3"><label class="form-label">시행일</label><input type="date" name="effective_on" class="form-control" value="{{ am.effective_on or '' }}"></div>
+    <div class="col-md-8"><label class="form-label">공식 출처 URL *</label><input name="source_url" class="form-control" required value="{{ am.source_url or '' }}" placeholder="https://www.law.go.kr/..."></div>
+    <div class="col-md-4"><label class="form-label">출처 기관 *</label><input name="source_org" class="form-control" required value="{{ am.source_org or '' }}" placeholder="국가법령정보센터 / 고용노동부 / 국세청"></div>
+    <div class="col-md-6"><label class="form-label">개정 사유</label><textarea name="reason" class="form-control" rows="2">{{ am.reason or '' }}</textarea></div>
+    <div class="col-md-6"><label class="form-label">적용 대상</label><textarea name="target_scope" class="form-control" rows="2">{{ am.target_scope or '' }}</textarea></div>
+    <div class="col-md-6"><label class="form-label">예외 조건</label><textarea name="exceptions" class="form-control" rows="2">{{ am.exceptions or '' }}</textarea></div>
+    <div class="col-md-6"><label class="form-label">경과조치·적용 시기</label><textarea name="transitional" class="form-control" rows="2">{{ am.transitional or '' }}</textarea></div>
+  </div>
+  <h5 class="mt-4 mb-2">조문 (개정 전 / 개정 후)</h5>
+  <div id="articles">
+    {% set arts = am.articles or [] %}
+    {% for a in arts %}{% include "laws/_article_row.html" %}{% endfor %}
+    {% if not arts %}{% set a = None %}{% include "laws/_article_row.html" %}{% endif %}
+  </div>
+  <button type="button" class="btn btn-sm btn-outline-secondary align-self-start" onclick="addRow()">+ 조문 추가</button>
+  <div class="mt-4 d-flex gap-2"><button class="btn btn-primary">저장</button>
+    <a href="{{ url_for('laws.detail', aid=am.id) if am.id else url_for('laws.index') }}" class="btn btn-light">취소</a></div>
+</form>
+<template id="rowtpl">{% set a = None %}{% include "laws/_article_row.html" %}</template>
+{% endblock %}
+{% block scripts %}<script>
+function addRow(){ document.getElementById('articles').insertAdjacentHTML('beforeend', document.getElementById('rowtpl').innerHTML); }
+</script>{% endblock %}

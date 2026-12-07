@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}조치 #{{ a.id }}{% endblock %}
+{% block content %}
+{% set r = a.impact %}
+<div class="page-title"><div><h1>{{ a.client.name }} · {{ r.change_item.description }}</h1>
+  <div class="sub">{{ ui.status(a.status) }} {{ ui.verdict(r.verdict) }} {{ ui.pri(r.priority) }} · 첫 반영 {{ r.first_pay_month }} (지급 {{ r.first_pay_date }})</div></div>
+  <a href="{{ url_for('impact.detail', rid=r.id) }}" class="btn btn-sm btn-outline-secondary">영향 분석 상세</a></div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card p-3 mb-3"><h6>요약</h6>
+      <table class="table table-soft mb-0">
+        <tr><th style="width:150px">근거</th><td>{{ r.change_item.amendment.title }} {{ r.change_item.article.article_ref }}<div class="cite mt-1">{{ r.change_item.citation_quote }}</div></td></tr>
+        <tr><th>현재 → 기준</th><td>{{ r.current_value or '-' }} → <b>{{ r.required_value or '-' }}</b></td></tr>
+        <tr><th>권장 설정</th><td>{{ r.recommended_setting or '-' }}</td></tr>
+        <tr><th>필요 조치</th><td>{{ r.action_summary or '-' }}</td></tr>
+        <tr><th>판단 근거</th><td>{{ r.rationale }}</td></tr></table></div>
+    <div class="card p-3"><h6>처리 이력</h6>
+      <table class="table table-soft mb-0"><thead><tr><th>일시</th><th>변경</th><th>처리자</th><th>의견</th><th>첨부</th></tr></thead><tbody>
+      {% for lg in a.logs %}<tr><td class="text-nowrap">{{ lg.created_at[:16] }}</td><td class="text-nowrap">{{ ui.status(lg.from_status) }} → {{ ui.status(lg.to_status) }}</td><td>{{ lg.actor.name if lg.actor else '-' }}</td><td>{{ lg.comment or '' }}</td>
+        <td>{% if lg.attachment_path %}<a href="{{ url_for('actions.attachment', name=lg.attachment_path) }}">파일</a>{% endif %}</td></tr>
+      {% else %}<tr><td colspan="5" class="text-muted">이력 없음</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+  <div class="col-lg-5">
+    {% if current_user.role != 'VIEWER' %}
+    <form method="post" action="{{ url_for('actions.assign', aid=a.id) }}" class="card p-3 mb-3">{{ ui.csrf() }}<h6>담당자 · 조치 기한</h6>
+      <div class="d-flex gap-2"><select name="assignee_id" class="form-select form-select-sm"><option value="">미지정</option>{% for u in staff %}<option value="{{ u.id }}" {{ 'selected' if a.assignee_id == u.id }}>{{ u.name }} ({{ u.role_label }})</option>{% endfor %}</select>
+        <input type="date" name="due_on" class="form-control form-control-sm" value="{{ a.due_on or '' }}"><button class="btn btn-sm btn-secondary">저장</button></div>
+      <div class="small text-muted mt-1">기본 기한 = 첫 반영 급여 지급일 − 5영업일</div></form>
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('actions.transition', aid=a.id) }}" class="card p-3">{{ ui.csrf() }}<h6>상태 변경</h6>
+      {% if targets %}
+      <select name="to" class="form-select form-select-sm mb-2" id="to">{% for t in targets %}<option value="{{ t }}">→ {{ ACTION_STATUSES[t] }}</option>{% endfor %}</select>
+      <textarea name="comment" class="form-control form-control-sm mb-2" rows="2" placeholder="의견 (되돌릴 때 필수)"></textarea>
+      <input type="file" name="attachment" class="form-control form-control-sm mb-2">
+      <div id="checklist" class="notice-box teal mb-2" style="display:none"><b>검수 체크리스트</b>
+        {% for k, lbl in CHECKLIST %}<label class="d-block"><input type="checkbox" name="{{ k }}" value="1"> {{ lbl }}</label>{% endfor %}</div>
+      <button class="btn btn-sm btn-primary w-100">변경</button>
+      {% else %}<div class="small text-muted">현재 권한으로 가능한 상태 변경이 없습니다.{% if a.status == 'APPLIED' %} 검수 완료는 적용 처리자가 아닌 검토자가 합니다.{% endif %}</div>{% endif %}
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+const to=document.getElementById('to'), cl=document.getElementById('checklist');
+function sync(){ if(cl) cl.style.display = (to && to.value==='VERIFIED' && '{{ a.status }}'==='APPLIED') ? 'block':'none'; }
+if(to){ to.addEventListener('change', sync); sync(); }
+</script>{% endblock %}

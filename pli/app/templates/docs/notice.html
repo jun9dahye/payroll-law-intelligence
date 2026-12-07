@@ -1,0 +1,12 @@
+{% set title = "법령 개정 안내문" %}{% set client = client %}{% include "docs/_head.html" %}
+<h2>1. 개정 개요</h2>
+<p>{{ paragraph }}</p>
+<p>{{ am.ai_summary or '' }}</p>
+<h2>2. 귀사 확인·조치 필요 사항</h2>
+<table><tr><th>항목</th><th>현재</th><th>개정 기준</th><th>판정</th><th>적용 시점</th></tr>
+{% for i in impacts %}<tr><td>{{ label(i.change_item.target_key) if i.change_item.target_key else i.change_item.description }}</td><td>{{ i.current_value or '-' }}</td><td>{{ i.required_value or '-' }}</td><td>{{ i.verdict_label }}</td><td>{{ i.first_pay_month or '-' }} 귀속분</td></tr>{% endfor %}</table>
+<h2>3. 근거 조항</h2>
+<ul>{% for i in impacts %}<li><b>{{ i.change_item.article.article_ref }}</b>: “{{ i.change_item.citation_quote }}”</li>{% endfor %}</ul>
+<h2>4. 향후 일정</h2>
+<p>이트너스 담당 컨설턴트가 세부 적용 방안을 협의드린 뒤 ERP 반영과 테스트 급여 검수를 진행합니다. 문의 사항은 담당 컨설턴트에게 연락 주시기 바랍니다.</p>
+<p style="font-size:11px;color:#777">{{ disclaimer }}</p>

@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>개발요청서(PRD) · Payroll Law Intelligence (PLI)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --et-orange:#F26F30;      /* etners CI orange (official logo) */
+    --et-orange-deep:#D95A1E;
+    --et-orange-soft:#FEF0E8;
+    --et-teal:#268096;        /* etners secondary */
+    --et-teal-soft:#E8F3F6;
+    --et-yellow:#FFE100;
+    --et-red:#FE5F40;
+    --ink:#373536;
+    --text:#444444;
+    --muted:#777777;
+    --line:#E5E5E5;
+    --bg:#F7F7F7;
+    --white:#FFFFFF;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:"Noto Sans KR","Malgun Gothic",sans-serif;color:var(--text);background:var(--bg);line-height:1.75;font-size:15px;word-break:keep-all}
+  a{color:var(--et-teal)}
+  /* ---------- top bar ---------- */
+  .topbar{position:sticky;top:0;z-index:20;background:var(--white);border-bottom:1px solid var(--line);height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 32px}
+  .wordmark{display:flex;align-items:center;text-decoration:none}.wordmark img{height:26px;display:block}
+  .wordmark span{color:var(--ink);font-weight:400;font-size:14px;margin-left:14px;padding-left:14px;border-left:1px solid var(--line)}
+  .topbar .meta{font-size:13px;color:var(--muted)}
+  /* ---------- hero ---------- */
+  .hero{background:linear-gradient(120deg,var(--et-orange) 0%,#F68A55 55%,var(--et-orange-deep) 100%);color:var(--white);padding:72px 32px 64px;position:relative;overflow:hidden}
+  .hero:after{content:"";position:absolute;right:-80px;bottom:-120px;width:420px;height:420px;border-radius:50%;background:rgba(255,255,255,.10)}
+  .hero:before{content:"";position:absolute;right:180px;top:-60px;width:180px;height:180px;border-radius:50%;background:rgba(38,128,150,.35)}
+  .hero-inner{max-width:1080px;margin:0 auto;position:relative;z-index:1}
+  .hero .hero-logo{height:34px;margin-bottom:22px}.hero .eyebrow{display:inline-block;border:1px solid rgba(255,255,255,.8);border-radius:999px;padding:4px 14px;font-size:13px;letter-spacing:1px}
+  .hero h1{font-size:44px;line-height:1.3;margin:18px 0 10px;font-weight:900;color:var(--white)}
+  .hero p{font-size:18px;margin:0;opacity:.95}
+  .hero .tags{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px}
+  .hero .tags span{background:rgba(255,255,255,.18);border-radius:999px;padding:6px 14px;font-size:13px}
+  /* ---------- layout ---------- */
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 32px 80px;display:grid;grid-template-columns:220px 1fr;gap:40px}
+  nav.toc{position:sticky;top:84px;align-self:start;font-size:13.5px}
+  nav.toc b{display:block;color:var(--ink);margin-bottom:10px;font-size:14px}
+  nav.toc a{display:block;color:var(--text);text-decoration:none;padding:5px 0 5px 12px;border-left:2px solid var(--line)}
+  nav.toc a:hover{color:var(--et-orange);border-left-color:var(--et-orange)}
+  main{min-width:0}
+  section{background:var(--white);border-radius:14px;padding:36px 40px;margin-bottom:24px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  h2{font-size:24px;color:var(--ink);margin:0 0 20px;display:flex;align-items:center;gap:12px;font-weight:700}
+  h2 .no{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:var(--et-orange);color:#fff;font-size:15px;font-weight:700;flex:none}
+  h3{font-size:17px;color:var(--ink);margin:28px 0 10px;padding-left:12px;border-left:4px solid var(--et-teal)}
+  h4{font-size:15px;color:var(--et-teal);margin:18px 0 6px}
+  p{margin:8px 0}
+  ul,ol{padding-left:20px;margin:8px 0}
+  li{margin:3px 0}
+  strong{color:var(--ink)}
+  code{font-family:Consolas,"D2Coding",monospace;font-size:13px;background:var(--bg);padding:1px 6px;border-radius:4px;color:var(--et-orange-deep)}
+  pre{background:#2B2B2B;color:#EAEAEA;border-radius:10px;padding:18px 20px;overflow:auto;font-size:13px;line-height:1.6}
+  pre code{background:none;color:inherit;padding:0}
+  /* tables */
+  table{width:100%;border-collapse:collapse;margin:12px 0 4px;font-size:14px}
+  th{background:var(--et-teal);color:#fff;font-weight:500;text-align:left;padding:10px 12px;white-space:nowrap}
+  td{border-bottom:1px solid var(--line);padding:9px 12px;vertical-align:top}
+  tr:nth-child(even) td{background:#FBFBFB}
+  table.kv th{width:160px;background:var(--et-teal-soft);color:var(--et-teal);font-weight:700}
+  .tbl-scroll{overflow-x:auto}
+  /* components */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:14px 0}
+  .card{border:1px solid var(--line);border-radius:12px;padding:18px 18px 14px;border-top:4px solid var(--et-orange)}
+  .card.teal{border-top-color:var(--et-teal)}
+  .card h5{margin:0 0 6px;font-size:15px;color:var(--ink)}
+  .card p{font-size:13.5px;margin:0;color:var(--text)}
+  .callout{background:var(--et-orange-soft);border-left:4px solid var(--et-orange);padding:14px 18px;border-radius:8px;margin:14px 0;font-size:14px}
+  .callout.teal{background:var(--et-teal-soft);border-left-color:var(--et-teal)}
+  .callout.warn{background:#FFF0EC;border-left-color:var(--et-red)}
+  .badge{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 10px;white-space:nowrap}
+  .b-must{background:var(--et-orange);color:#fff}
+  .b-should{background:var(--et-teal);color:#fff}
+  .b-nice{background:#E5E5E5;color:#555}
+  .b-red{background:#FFE3DC;color:#C0391B}
+  .b-org{background:var(--et-orange-soft);color:var(--et-orange-deep)}
+  .b-teal{background:var(--et-teal-soft);color:var(--et-teal)}
+  .b-gray{background:#F0F0F0;color:#666}
+  .b-yel{background:#FFF8C2;color:#7A6A00}
+  /* process flow */
+  .flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0;counter-reset:step}
+  .flow div{position:relative;background:var(--bg);border-radius:10px;padding:14px 14px 12px 14px;font-size:13.5px;color:var(--ink)}
+  .flow div:before{counter-increment:step;content:counter(step);display:inline-flex;width:24px;height:24px;border-radius:50%;background:var(--et-orange);color:#fff;font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-bottom:6px}
+  .flow div small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  /* architecture */
+  .arch{display:grid;gap:10px;margin:14px 0}
+  .arch .layer{display:grid;grid-template-columns:140px 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .arch .layer .name{background:var(--et-teal);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px;padding:10px}
+  .arch .layer.o .name{background:var(--et-orange)}
+  .arch .layer .items{display:flex;flex-wrap:wrap;gap:8px;padding:12px}
+  .arch .layer .items span{background:var(--bg);border-radius:6px;padding:4px 10px;font-size:13px;color:var(--ink)}
+  .status-flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0}
+  .status-flow span.s{padding:6px 14px;border-radius:999px;font-size:13px;font-weight:700}
+  .status-flow .arr{color:var(--muted)}
+  footer{text-align:center;font-size:12.5px;color:var(--muted);padding:24px}
+  footer b{color:var(--et-orange)}
+  @media (max-width:900px){.wrap{grid-template-columns:1fr}nav.toc{display:none}section{padding:26px 22px}.hero h1{font-size:32px}}
+  @media print{
+    .topbar,nav.toc{display:none}
+    body{background:#fff;font-size:12.5px}
+    .wrap{display:block;padding:0}
+    section{box-shadow:none;border:1px solid var(--line);page-break-inside:auto}
+    h2,h3{page-break-after:avoid}
+    tr{page-break-inside:avoid}
+    .hero{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    th,.badge,h2 .no,.flow div:before,.arch .name{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="wordmark" href="#"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAcQAAABUCAYAAAAcTkfoAAAACXBIWXMAAAsTAAALEwEAmpwYAAAE7mlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQiPz4gPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgOS4wLWMwMDAgNzkuMTcxYzI3ZiwgMjAyMi8wOC8xNi0xODowMjo0MyAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iIHhtbG5zOnBob3Rvc2hvcD0iaHR0cDovL25zLmFkb2JlLmNvbS9waG90b3Nob3AvMS4wLyIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0RXZ0PSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VFdmVudCMiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIDI0LjAgKFdpbmRvd3MpIiB4bXA6Q3JlYXRlRGF0ZT0iMjAyMi0xMi0wNlQxNjoyNTo1OCswOTowMCIgeG1wOk1vZGlmeURhdGU9IjIwMjItMTItMDZUMTY6MzI6MDYrMDk6MDAiIHhtcDpNZXRhZGF0YURhdGU9IjIwMjItMTItMDZUMTY6MzI6MDYrMDk6MDAiIGRjOmZvcm1hdD0iaW1hZ2UvcG5nIiBwaG90b3Nob3A6Q29sb3JNb2RlPSIzIiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOjNiN2UyNjA5LWJiODktYzU0MS1hY2Q4LTQ2NzA1MDQzMTZjNSIgeG1wTU06RG9jdW1lbnRJRD0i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" alt="etners"><span>Payroll 사업부 · 개발요청서</span></a>
+  <div class="meta">문서번호 PLI-PRD-001 · v1.0 · 2026-12-07</div>
+</header>
+
+<div class="hero">
+  <div class="hero-inner">
+    <img class="hero-logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAcQAAABUCAYAAAAcTkfoAAAACXBIWXMAAAsTAAALEwEAmpwYAAAE7mlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQiPz4gPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgOS4wLWMwMDAgNzkuMTcxYzI3ZiwgMjAyMi8wOC8xNi0xODowMjo0MyAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iIHhtbG5zOnBob3Rvc2hvcD0iaHR0cDovL25zLmFkb2JlLmNvbS9waG90b3Nob3AvMS4wLyIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0RXZ0PSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VFdmVudCMiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIDI0LjAgKFdpbmRvd3MpIiB4bXA6Q3JlYXRlRGF0ZT0iMjAyMi0xMi0wNlQxNjoyNTo1OCswOTowMCIgeG1wOk1vZGlmeURhdGU9IjIwMjItMTItMDZUMTY6MzI6MzIrMDk6MDAiIHhtcDpNZXRhZGF0YURhdGU9IjIwMjItMTItMDZUMTY6MzI6MzIrMDk6MDAiIGRjOmZvcm1hdD0iaW1hZ2UvcG5nIiBwaG90b3Nob3A6Q29sb3JNb2RlPSIzIiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOjhiZmFlNjgxLTdmZTMtZTQ0My1iOGVhLTcxMDE1MmI2MTM0MyIgeG1wTU06RG9jdW1lbnRJRD0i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" alt="etners"><br><span class="eyebrow">PRODUCT REQUIREMENTS DOCUMENT</span>
+    <h1>Payroll Law Intelligence (PLI)</h1>
+    <p>AI 기반 세법·노동법 개정사항 영향 분석 및 고객사 맞춤형 Payroll 대응 자동화 시스템</p>
+    <div class="tags">
+      <span>Python 3.11+</span><span>Flask 3.x</span><span>SQLite 3</span><span>생성형 AI · RAG</span><span>공공데이터 API</span><span>규칙 기반 계산 엔진</span>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+<nav class="toc">
+  <b>목차</b>
+  <a href="#s1">1. 문서 정보</a>
+  <a href="#s2">2. 프로젝트 개요</a>
+  <a href="#s3">3. 배경 및 문제 정의</a>
+  <a href="#s4">4. 목표 및 KPI</a>
+  <a href="#s5">5. 사용자 및 권한</a>
+  <a href="#s6">6. 범위 및 우선순위</a>
+  <a href="#s7">7. 서비스 프로세스</a>
+  <a href="#s8">8. 시스템 아키텍처</a>
+  <a href="#s9">9. 기능 요구사항</a>
+  <a href="#s10">10. 화면 요구사항</a>
+  <a href="#s11">11. 데이터베이스 설계</a>
+  <a href="#s12">12. API 명세</a>
+  <a href="#s13">13. AI · RAG 설계</a>
+  <a href="#s14">14. 급여 계산 엔진</a>
+  <a href="#s15">15. 보안 · 정확성</a>
+  <a href="#s16">16. 비기능 요구사항</a>
+  <a href="#s17">17. 개발 일정</a>
+  <a href="#s18">18. 테스트 및 인수 기준</a>
+  <a href="#s19">19. 산출물</a>
+  <a href="#s20">20. 리스크 및 가정</a>
+</nav>
+
+<main>
+
+<!-- 1 -->
+<section id="s1">
+  <h2><span class="no">01</span>문서 정보</h2>
+  <table class="kv">
+    <tr><th>프로젝트명</th><td>Payroll Law Intelligence (PLI)</td></tr>
+    <tr><th>문서 유형</th><td>개발요청서 (PRD, Product Requirements Document)</td></tr>
+    <tr><th>문서 버전</th><td>v1.0 (초안 · 검토 요청)</td></tr>
+    <tr><th>작성일</th><td>2026-12-07</td></tr>
+    <tr><th>요청 부서</th><td>이트너스 Payroll 사업부 (운영팀 · 컨설팅팀)</td></tr>
+    <tr><th>개발 형태</th><td>웹 기반 AI 업무지원 시스템 (사내 프로토타입)</td></tr>
+    <tr><th>기술 스택</th><td>Python 3.11+ · Flask 3.x · SQLite 3 (FTS5) · SQLAlchemy 2.x · Jinja2 · 생성형 AI API</td></tr>
+  </table>
+  <h3>변경 이력</h3>
+  <table>
+    <tr><th>버전</th><th>일자</th><th>내용</th><th>작성</th></tr>
+    <tr><td>v1.0</td><td>2026-12-07</td><td>최초 작성 (작업지시서 기반)</td><td>Payroll 사업부</td></tr>
+  </table>
+</section>
+
+<!-- 2 -->
+<section id="s2">
+  <h2><span class="no">02</span>프로젝트 개요</h2>
+  <p>PLI는 <strong>법령 개정사항 수집 → AI 분석·분류 → 고객사별 영향 분석 → 급여 시뮬레이션 → 대응 문서 생성 → 조치 현황 관리</strong>까지의 Payroll 법령 대응 업무를 <strong>하나의 웹 시스템</strong>에서 처리하도록 하는 AI 업무지원 도구이다.</p>
+  <div class="cards">
+    <div class="card"><h5>수집</h5><p>국가법령정보센터 등 공식 출처의 Payroll 관련 법령 개정정보 수집</p></div>
+    <div class="card"><h5>분석</h5><p>신구 조문 비교, 변경 금액·비율·조건 추출, 업무 영역 자동 분류</p></div>
+    <div class="card teal"><h5>매칭</h5><p>고객사 급여 규정·ERP 설정값과 개정 기준을 비교해 영향 판정</p></div>
+    <div class="card teal"><h5>대응</h5><p>시뮬레이션, 안내문·ERP 변경 요청서 생성, 검토·승인·검수 관리</p></div>
+  </div>
+  <div class="callout teal"><strong>핵심 원칙</strong> — ① 모든 AI 결과에 공식 출처와 근거 조항 표시 ② 금액 계산은 AI가 아닌 규칙 기반 엔진 ③ ERP 자동 변경 금지, 담당자 승인 필수 ④ 근거 부족 시 임의 답변 대신 "전문가 검토 필요"로 분류</div>
+</section>
+
+<!-- 3 -->
+<section id="s3">
+  <h2><span class="no">03</span>배경 및 문제 정의</h2>
+  <p>이트너스 Payroll 사업은 다수 고객사의 급여, 원천세, 4대보험, 퇴직정산, 연말정산 업무를 위탁 수행한다. Payroll 업무는 세법·노동관계법령의 영향을 직접 받으며, 고객사마다 임금체계·복리후생·근로 형태·급여 산정 방식·ERP가 달라 같은 개정에도 서로 다른 대응이 필요하다.</p>
+  <table>
+    <tr><th style="width:24%">Pain Point</th><th>현상</th><th style="width:30%">PLI 해결 방향</th></tr>
+    <tr><td><strong>법령 변경 파악 비효율</strong></td><td>여러 기관 정보를 개별 확인 · 신구 비교와 Payroll 관련 선별에 시간 소요 · 공포일/시행일/급여 반영 시점 혼동</td><td>자동 수집, 신구 대비, 시행일·급여 반영월 자동 산출</td></tr>
+    <tr><td><strong>고객사별 영향 분석 반복</strong></td><td>동일 개정을 고객사마다 반복 비교 · 담당자 역량에 따른 분석 편차</td><td>구조화된 고객사 프로필 기반 일괄 매칭, 표준 판정 기준</td></tr>
+    <tr><td><strong>ERP 변경·검수 오류</strong></td><td>보험료율·비과세 한도·수당 계산식 수작업 확인 · 반영 누락/오설정 · 변경 후 영향 검증 부담</td><td>권장 설정값 제시, 규칙 기반 시뮬레이션, 검수 체크리스트</td></tr>
+    <tr><td><strong>안내 및 이력 관리 부담</strong></td><td>고객사별 문서화 반복 · 조치 여부·완료 시점 추적 어려움</td><td>문서 자동 생성, 조치 상태 워크플로, 감사 로그</td></tr>
+  </table>
+</section>
+
+<!-- 4 -->
+<section id="s4">
+  <h2><span class="no">04</span>목표 및 KPI</h2>
+  <h3>개발 목표</h3>
+  <ul>
+    <li>Payroll 관련 법령 개정사항 자동 수집 및 분류</li>
+    <li>개정 전후 법령 비교 및 핵심 변경사항 자동 요약</li>
+    <li>고객사별 급여 규정 및 ERP 설정과 개정사항 자동 매칭</li>
+    <li>변경 필요 항목과 구체적 대응 방안 제시</li>
+    <li>개정 전후 급여 및 인건비 변동 시뮬레이션</li>
+    <li>고객사별 안내문 및 업무 체크리스트 자동 생성</li>
+    <li>법령 반영 누락 방지 및 담당자별 업무 표준화</li>
+  </ul>
+  <h3>성과 측정 지표</h3>
+  <table>
+    <tr><th>성과 지표</th><th>개발 목표</th><th>측정 방법 (시스템 내)</th></tr>
+    <tr><td>법령 조사 및 영향 분석 시간</td><td><span class="badge b-org">기존 대비 70% 단축</span></td><td>분석 생성~승인 소요시간 로그 vs. 사전 측정 기준시간</td></tr>
+    <tr><td>고객사별 대응 문서 작성 시간</td><td><span class="badge b-org">기존 대비 80% 단축</span></td><td>문서 생성~최종 승인 소요시간</td></tr>
+    <tr><td>주요 변경 필요 항목 탐지율</td><td><span class="badge b-org">95% 이상</span></td><td>전문가 정답셋 대비 Recall (검증 데이터 기준)</td></tr>
+    <tr><td>분석 결과 공식 출처 표시율</td><td><span class="badge b-teal">100%</span></td><td>출처 미연결 분석 결과 저장 불가(시스템 강제)</td></tr>
+    <tr><td>시행일 이전 필요 조치 완료율</td><td><span class="badge b-teal">100% 목표</span></td><td>시행일 기준 '검수 완료' 상태 비율</td></tr>
+    <tr><td>전문가 검토 및 승인 이력 기록률</td><td><span class="badge b-teal">100%</span></td><td>승인 건 대비 audit_log 기록 건 비교</td></tr>
+  </table>
+  <p style="font-size:13px;color:var(--muted)">※ 상기 수치는 개발 목표이며, 실제 업무 적용 전 기존 업무시간 및 전문가 검증 데이터를 확보하여 평가한다.</p>
+</section>
+
+<!-- 5 -->
+<section id="s5">
+  <h2><span class="no">05</span>사용자 및 권한</h2>
+  <table>
+    <tr><th>역할 코드</th><th>사용자</th><th>주요 권한</th></tr>
+    <tr><td><code>ADMIN</code></td><td>시스템 관리자</td><td>사용자·권한·수집원·AI 설정 관리, 전체 데이터 조회, 감사 로그 조회</td></tr>
+    <tr><td><code>CONSULTANT</code></td><td>Payroll 운영/컨설팅 담당자</td><td><strong>배정된 고객사만</strong> 등록·수정, 영향 분석 실행, 시뮬레이션, 문서 생성, 조치 상태 변경(검수 완료 제외)</td></tr>
+    <tr><td><code>REVIEWER</code></td><td>세무·노무 전문가, 팀장</td><td>AI 법령 분석·영향 분석 결과 검토/수정/승인/반려, 문서 최종 승인, '검수 완료' 처리</td></tr>
+    <tr><td><code>VIEWER</code></td><td>경영진 등</td><td>대시보드 및 승인된 보고서 조회 (개인화 데이터·원문 편집 불가)</td></tr>
+  </table>
+  <ul>
+    <li>고객사 데이터 접근은 <code>client_assignments</code> 테이블로 제어하며, 라우트 단 데코레이터(<code>@client_access_required</code>)로 강제한다.</li>
+    <li>동일인이 작성(CONSULTANT)과 최종 승인(REVIEWER)을 동시에 할 수 없도록 <strong>자기 승인 금지</strong> 규칙을 적용한다.</li>
+  </ul>
+</section>
+
+<!-- 6 -->
+<section id="s6">
+  <h2><span class="no">06</span>범위 및 우선순위</h2>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>우선순위</th><th>기능</th><th>관련 요구사항</th></tr>
+    <tr><td><span class="badge b-must">Must</span></td><td>법령 개정자료 입력 및 공식 출처 확인</td><td>FR-LAW-01~04</td></tr>
+    <tr><td><span class="badge b-must">Must</span></td><td>개정 전후 법령 비교 및 AI 요약</td><td>FR-AI-01~05</td></tr>
+    <tr><td><span class="badge b-must">Must</span></td><td>고객사별 급여 규정 등록</td><td>FR-CLI-01~04</td></tr>
+    <tr><td><span class="badge b-must">Must</span></td><td>고객사별 영향 분석 / 변경 필요 항목 및 대응 방안 도출</td><td>FR-IMP-01~06</td></tr>
+    <tr><td><span class="badge b-must">Must</span></td><td>근거 조항 및 시행일 표시</td><td>FR-AI-04, FR-IMP-03</td></tr>
+    <tr><td><span class="badge b-must">Must</span></td><td>담당자 검토 및 승인 기능</td><td>FR-WF-01~04</td></tr>
+    <tr><td><span class="badge b-should">Should</span></td><td>공공데이터 API 기반 법령 자동 수집</td><td>FR-LAW-05~07</td></tr>
+    <tr><td><span class="badge b-should">Should</span></td><td>Excel · PDF 문서 업로드</td><td>FR-CLI-05~07</td></tr>
+    <tr><td><span class="badge b-should">Should</span></td><td>급여 및 인건비 영향 시뮬레이션</td><td>FR-SIM-01~05</td></tr>
+    <tr><td><span class="badge b-should">Should</span></td><td>고객사 안내문 자동 생성</td><td>FR-DOC-01~05</td></tr>
+    <tr><td><span class="badge b-should">Should</span></td><td>시행일 및 조치 기한 알림 / 대응 현황 대시보드</td><td>FR-DASH-01~05, FR-WF-05</td></tr>
+    <tr><td><span class="badge b-nice">Nice</span></td><td>ESRM 및 기존 ERP 시스템 연동</td><td>Phase 2</td></tr>
+    <tr><td><span class="badge b-nice">Nice</span></td><td>ERP별 세부 변경 방법 안내</td><td>Phase 2 (erp_guides 테이블 예약)</td></tr>
+    <tr><td><span class="badge b-nice">Nice</span></td><td>고객사별 개정사항 자동 알림 (메일)</td><td>Phase 2</td></tr>
+    <tr><td><span class="badge b-nice">Nice</span></td><td>법령 관련 AI 질의응답 챗봇</td><td>Phase 2 (RAG 인덱스 재사용)</td></tr>
+    <tr><td><span class="badge b-nice">Nice</span></td><td>과거 법령 개정 및 조치 이력 분석</td><td>Phase 2</td></tr>
+  </table>
+  </div>
+  <h3>범위 외 (Out of Scope, v1.0)</h3>
+  <ul>
+    <li>실제 ERP에 설정값을 자동 기록(Write)하는 기능 — <strong>원칙적으로 금지</strong></li>
+    <li>실제 임직원 개인 단위 급여 계산·지급 처리 (PLI는 영향 분석용 대표 케이스 시뮬레이션만 수행)</li>
+    <li>외부 고객사 사용자 직접 로그인 (안내문은 다운로드/메일 첨부로 전달)</li>
+  </ul>
+</section>
+
+<!-- 7 -->
+<section id="s7">
+  <h2><span class="no">07</span>서비스 이용 프로세스</h2>
+  <div class="flow">
+    <div>법령 개정정보 수집<small>API · 수동 등록</small></div>
+    <div>AI 개정사항 분석<small>Payroll 관련 선별</small></div>
+    <div>고객사 규정·ERP 조회<small>구조화 프로필</small></div>
+    <div>개정 기준 vs 설정 비교<small>규칙 + AI 매칭</small></div>
+    <div>영향 고객사·항목 도출<small>5단계 판정</small></div>
+    <div>급여 영향 시뮬레이션<small>규칙 기반 계산</small></div>
+    <div>대응 방안·체크리스트 생성<small>문서 초안</small></div>
+    <div>담당자·전문가 검토·승인<small>이력 기록</small></div>
+    <div>ERP 반영 후 검수·완료<small>조치 현황 관리</small></div>
+  </div>
+  <h3>조치 상태 워크플로</h3>
+  <div class="status-flow">
+    <span class="s b-gray">미검토</span><span class="arr">→</span>
+    <span class="s b-yel">검토 중</span><span class="arr">→</span>
+    <span class="s b-org">변경 요청</span><span class="arr">→</span>
+    <span class="s b-teal">적용 완료</span><span class="arr">→</span>
+    <span class="s b-must">검수 완료</span>
+  </div>
+  <p style="font-size:13.5px">상태 코드: <code>UNREVIEWED</code> → <code>IN_REVIEW</code> → <code>CHANGE_REQUESTED</code> → <code>APPLIED</code> → <code>VERIFIED</code>. 반려 시 이전 단계로 되돌리며 사유 입력을 필수로 한다. '적용 대상 아님/기존 설정 적합' 판정 건은 검토자 확인 후 바로 <code>VERIFIED</code>로 종결할 수 있다.</p>
+</section>
+
+<!-- 8 -->
+<section id="s8">
+  <h2><span class="no">08</span>시스템 아키텍처</h2>
+  <div class="arch">
+    <div class="layer o"><div class="name">Presentation</div><div class="items"><span>Jinja2 템플릿</span><span>Bootstrap 5 (Etners 테마)</span><span>Chart.js</span><span>HTMX (부분 갱신)</span><span>diff2html (신구 대비)</span></div></div>
+    <div class="layer"><div class="name">Application</div><div class="items"><span>Flask 3.x · Blueprints</span><span>Flask-Login</span><span>Flask-WTF (CSRF)</span><span>Flask-SQLAlchemy</span><span>Flask-Migrate</span><span>APScheduler</span></div></div>
+    <div class="layer o"><div class="name">Domain Service</div><div class="items"><span>LawCollector</span><span>LawAnalyzer (AI)</span><span>ImpactMatcher</span><span>PayrollCalcEngine (규칙)</span><span>DocGenerator</span><span>PIIMasker</span><span>AuditLogger</span></div></div>
+    <div class="layer"><div class="name">AI / RAG</div><div class="items"><span>LLM Provider 추상화 (Claude API 기본)</span><span>SQLite FTS5 키워드 검색</span><span>임베딩 벡터(BLOB) 코사인 검색</span><span>JSON Schema 구조화 출력</span></div></div>
+    <div class="layer o"><div class="name">Data</div><div class="items"><span>SQLite 3 (WAL 모드)</span><span>uploads/ (원본 파일)</span><span>exports/ (생성 문서)</span><span>logs/</span></div></div>
+    <div class="layer"><div class="name">External</div><div class="items"><span>국가법령정보 공동활용 Open API</span><span>공공데이터포털</span><span>국세청 · 고용노동부 · 4대보험 공단 고시(수동/링크)</span></div></div>
+  </div>
+  <h3>프로젝트 디렉터리 구조</h3>
+<pre><code>pli/
+├─ app/
+│  ├─ __init__.py            # create_app() 팩토리
+│  ├─ config.py              # Dev/Test/Prod 설정 (.env 로드)
+│  ├─ extensions.py          # db, login_manager, csrf, scheduler
+│  ├─ models/                # SQLAlchemy 모델 (11장)
+│  ├─ blueprints/
+│  │  ├─ auth/               # 로그인·사용자
+│  │  ├─ dashboard/          # 메인 대시보드
+│  │  ├─ laws/               # 법령 모니터링
+│  │  ├─ clients/            # 고객사 관리
+│  │  ├─ impact/             # AI 영향 분석
+│  │  ├─ simulation/         # 급여 시뮬레이션
+│  │  ├─ reports/            # 보고서 생성
+│  │  ├─ actions/            # 대응 현황 관리
+│  │  └─ api/                # JSON API (12장)
+│  ├─ services/
+│  │  ├─ collector/          # law_api.py, parser.py, diff.py
+│  │  ├─ ai/                 # provider.py, prompts/, schemas/, rag.py
+│  │  ├─ calc/               # engine.py, rules/, rate_tables.py
+│  │  ├─ matcher.py
+│  │  ├─ docgen/             # templates/*.docx.j2, exporter.py
+│  │  ├─ pii.py
+│  │  └─ audit.py
+│  ├─ templates/  static/ (css/etners.css, js/)
+├─ migrations/
+├─ seeds/                    # 가상 고객사 · 샘플 법령 · 요율표
+├─ tests/                    # pytest (unit / integration / golden)
+├─ instance/pli.db           # SQLite DB
+├─ .env.example  requirements.txt  run.py  README.md</code></pre>
+  <h3>주요 라이브러리</h3>
+  <table>
+    <tr><th>구분</th><th>라이브러리</th><th>용도</th></tr>
+    <tr><td>웹</td><td>Flask, Flask-Login, Flask-WTF, Flask-SQLAlchemy, Flask-Migrate</td><td>웹 프레임워크, 인증, CSRF, ORM, 마이그레이션</td></tr>
+    <tr><td>스케줄</td><td>APScheduler</td><td>법령 수집 배치, 기한 알림 배치</td></tr>
+    <tr><td>문서 파싱</td><td>openpyxl, pandas, pdfplumber</td><td>Excel·PDF 급여 규정 업로드 추출</td></tr>
+    <tr><td>문서 생성</td><td>python-docx, docxtpl, openpyxl, WeasyPrint(선택)</td><td>안내문·요청서 DOCX/XLSX/PDF 출력</td></tr>
+    <tr><td>AI</td><td>anthropic SDK (Provider 추상화로 교체 가능)</td><td>법령 분석, 매칭 보조, 문서 초안</td></tr>
+    <tr><td>비교</td><td>difflib (표준), diff2html(프론트)</td><td>신구 조문 대비</td></tr>
+    <tr><td>테스트</td><td>pytest, pytest-cov, freezegun</td><td>단위·통합·골든셋 테스트</td></tr>
+  </table>
+</section>
+
+<!-- 9 -->
+<section id="s9">
+  <h2><span class="no">09</span>기능 요구사항</h2>
+
+  <h3>9-1. 법령 개정사항 수집 (LAW)</h3>
+  <table>
+    <tr><th style="width:110px">ID</th><th>요구사항</th><th style="width:80px">우선</th></tr>
+    <tr><td>FR-LAW-01</td><td>담당자가 개정 법령을 수동 등록할 수 있다. (법령명, 조항, 개정 전/후 조문, 공포일, 시행일, 개정 사유, 적용 대상·예외, 경과조치, 원문 URL, 진행 상태)</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-LAW-02</td><td>진행 상태를 <code>입법예고 / 국회통과 / 공포 / 시행</code>으로 구분하고, 입법예고·개정안은 화면 전체에 "확정 아님" 배지를 표시한다.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-LAW-03</td><td>공식 출처 URL 및 출처 기관을 필수 입력으로 하며, 출처 없이 저장·분석할 수 없다.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-LAW-04</td><td>개정 전/후 조문을 좌우 대비(diff) 화면으로 비교한다. (추가=주황, 삭제=취소선)</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-LAW-05</td><td>국가법령정보 공동활용 Open API로 대상 법령(아래 목록)의 개정 이력과 신구조문을 매일 1회 자동 수집한다. API 키는 <code>.env</code>에 보관한다.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-LAW-06</td><td>수집 결과는 법령ID+공포번호+조항 기준으로 중복 제거하고, 신규 건은 '신규' 상태로 대시보드에 노출한다.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-LAW-07</td><td>API로 제공되지 않는 고시·행정해석(예: 최저임금 고시, 보험료율 고시, 비과세 한도 해석)은 링크·PDF 첨부 방식의 수동 등록을 지원한다.</td><td><span class="badge b-should">Should</span></td></tr>
+  </table>
+  <h4>수집 대상 법령 (seed: law_sources)</h4>
+  <p>소득세법 및 시행령 · 조세특례제한법 · 근로기준법 및 시행령 · 최저임금법 · 국민연금법 · 국민건강보험법 · 고용보험법 · 산업재해보상보험법 · 근로자퇴직급여 보장법 · 남녀고용평등과 일·가정 양립 지원에 관한 법률 · 관련 고시 및 행정해석</p>
+
+  <h3>9-2. AI 기반 법령 분석 및 분류 (AI)</h3>
+  <table>
+    <tr><th style="width:110px">ID</th><th>요구사항</th><th style="width:80px">우선</th></tr>
+    <tr><td>FR-AI-01</td><td>개정 전후 조문을 AI가 비교하여 주요 변경사항을 3~5줄로 요약한다.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-AI-02</td><td>변경된 <strong>금액·비율·적용 조건·적용 대상·시행 시기</strong>를 구조화(JSON)하여 추출한다. 추출 값은 <code>law_change_items</code>에 항목 단위로 저장한다.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-AI-03</td><td>Payroll 관련성(상/중/하/무관)을 판단하고, 업무 영역(급여·원천세·4대보험·근태·퇴직금·연말정산·휴가휴직)으로 다중 분류한다.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-AI-04</td><td>모든 분석 결과에 근거 조항(법령명·조·항·호)과 원문 링크를 연결한다. 근거 인용문은 원문과 문자열 대조 검증하여 불일치 시 저장을 차단한다.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-AI-05</td><td>AI 확신도 낮음, 근거 미확인, 해석 필요(행정해석·판례 의존) 항목은 자동으로 <span class="badge b-red">전문가 검토 필요</span>로 분류한다.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-AI-06</td><td>추출 값(예: 비과세 한도 20만원 → 30만원)은 담당자가 화면에서 수정·확정할 수 있으며, 확정 전에는 영향 분석에 '미확정' 표시와 함께만 사용된다.</td><td><span class="badge b-must">Must</span></td></tr>
+  </table>
+
+  <h3>9-3. 고객사 급여 규정 및 ERP 정보 (CLI)</h3>
+  <table>
+    <tr><th style="width:110px">ID</th><th>요구사항</th><th style="width:80px">우선</th></tr>
+    <tr><td>FR-CLI-01</td><td>고객사 기본정보 등록: 고객사명(가상), 사업장 규모(상시근로자 수 구간), 업종, 근로 형태(정규/계약/단시간/교대), 급여 지급일, 담당자.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-CLI-02</td><td>급여 항목 마스터 등록: 기본급·수당별 지급 기준, 과세/비과세 구분 및 비과세 코드, 통상임금 포함 여부, 계산식.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-CLI-03</td><td>규정 등록: 통상임금 산정 기준, 연장·야간·휴일근로수당 계산식(가산율, 월 소정근로시간), 4대보험 적용 기준, 휴가·휴직 규정, 특이사항.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-CLI-04</td><td>ERP 정보 등록: ERP 종류(제품명/버전), 급여 설정값(Key-Value: 보험료율, 비과세 한도, 최저시급, 상한·하한액 등) 및 최종 확인일.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-CLI-05</td><td>Excel 표준 템플릿 다운로드/업로드로 일괄 등록한다. (검증 오류 행 하이라이트)</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-CLI-06</td><td>PDF(급여 규정·취업규칙) 업로드 시 AI가 항목을 추출하여 <strong>임시 저장(draft)</strong>하고, 담당자가 확인·수정한 후에만 확정 저장한다.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-CLI-07</td><td>업로드 파일은 AI 전송 전 PII 마스킹(주민번호·성명·계좌·연락처 패턴)을 거치며, 마스킹 결과를 담당자에게 미리 보여준다.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-CLI-08</td><td>고객사 설정 변경은 버전으로 관리(<code>client_profile_versions</code>)하여 분석 당시 기준을 재현할 수 있다.</td><td><span class="badge b-must">Must</span></td></tr>
+  </table>
+
+  <h3>9-4. 고객사별 영향 분석 (IMP)</h3>
+  <table>
+    <tr><th style="width:110px">ID</th><th>요구사항</th><th style="width:80px">우선</th></tr>
+    <tr><td>FR-IMP-01</td><td>확정된 개정 항목 1건 또는 여러 건에 대해 전체/선택 고객사 영향 분석을 일괄 실행한다. (백그라운드 작업 + 진행률 표시)</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-IMP-02</td><td><strong>1차 규칙 매칭</strong>: 개정 항목의 <code>target_key</code>(예: <code>nontax.meal.limit</code>, <code>ins.np.rate</code>)와 고객사 ERP 설정 키를 직접 비교해 판정한다. <strong>2차 AI 매칭</strong>: 규칙으로 판정 불가한 서술형 규정만 AI가 판단 보조한다.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-IMP-03</td><td>결과 항목: 영향 고객사, 관련 법령·근거 조항, 현재 규정/ERP 설정값, 개정 후 기준, 변경 필요 급여 항목, 권장 ERP 설정값/변경 방향, 적용 예정일(급여 반영월), 필요 조치, 우선순위, 전문가 검토 여부.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-IMP-04</td><td>판정 5단계: <span class="badge b-red">변경 필요</span> <span class="badge b-org">변경 권고</span> <span class="badge b-teal">기존 설정 적합</span> <span class="badge b-gray">적용 대상 아님</span> <span class="badge b-yel">정보 부족·전문가 검토</span></td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-IMP-05</td><td>우선순위 자동 산정: 시행일까지 남은 일수, 다음 급여 마감일, 영향 근로자 수, 판정 등급을 가중 합산(상/중/하).</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-IMP-06</td><td>적용 예정일 산출: 시행일과 고객사 급여 지급일·귀속월 규칙을 반영하여 "첫 반영 급여월"을 계산한다. 경과조치가 있으면 별도 표기한다.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-IMP-07</td><td>분석 결과 생성 시 해당 고객사·항목 단위로 조치 건(<code>action_items</code>)이 '미검토' 상태로 자동 생성된다.</td><td><span class="badge b-must">Must</span></td></tr>
+  </table>
+  <div class="callout"><strong>판정 규칙 예시</strong> — 개정: 식대 비과세 한도 20만원→30만원(시행 2026-01-01) / 고객사 A: ERP 설정 <code>nontax.meal.limit=200000</code>, 식대 지급 250,000원 → <strong>변경 필요</strong> (비과세 한도 상향으로 과세분 50,000원 → 0원). 고객사 B: 식대 지급 150,000원 → <strong>변경 권고</strong> (설정값 갱신 필요, 세액 영향 없음). 고객사 C: 식대 미지급 → <strong>적용 대상 아님</strong>.</div>
+
+  <h3>9-5. 급여 및 인건비 영향 시뮬레이션 (SIM)</h3>
+  <table>
+    <tr><th style="width:110px">ID</th><th>요구사항</th><th style="width:80px">우선</th></tr>
+    <tr><td>FR-SIM-01</td><td>고객사별 <strong>대표 케이스</strong>(직급·급여구간별 가상 근로자 프로필, 실명 미사용) 또는 급여구간 분포를 입력받아 개정 전후를 계산한다.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-SIM-02</td><td>산출: 근로자 부담금 변동, 기업 부담금 변동, 과세소득 변동, 예상 실수령액 변동, 월별·연간 인건비 변동, 고객사별 추가 비용 추정.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-SIM-03</td><td>계산은 <strong>규칙 기반 계산 엔진(14장)</strong>만 사용하며 AI는 계산에 관여하지 않는다. 결과에 적용 요율표 버전과 계산식을 함께 표시한다.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-SIM-04</td><td>개정 전/후 비교표와 차트(막대: 항목별 증감, 선: 월별 인건비)를 제공하고 Excel로 내보낸다.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-SIM-05</td><td>시뮬레이션 입력·요율 버전·결과를 저장하여 동일 조건 재계산 시 동일 결과(결정성)를 보장한다.</td><td><span class="badge b-should">Should</span></td></tr>
+  </table>
+
+  <h3>9-6. 대응 방안 및 문서 생성 (DOC)</h3>
+  <table>
+    <tr><th style="width:110px">ID</th><th>요구사항</th><th style="width:80px">우선</th></tr>
+    <tr><td>FR-DOC-01</td><td>문서 유형: ① 고객사 법령 개정 안내문 ② 고객사별 영향 분석 보고서 ③ ERP 변경 요청서 ④ 급여 규정 변경 검토안 ⑤ Payroll 담당자 업무 체크리스트 ⑥ 개정 전후 비교표</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-DOC-02</td><td>문서는 Jinja 템플릿(정형 데이터) + AI 문장 초안(설명문)의 조합으로 생성하며, 수치·날짜·조항은 반드시 DB 값으로 채운다(AI 생성 금지).</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-DOC-03</td><td>웹 에디터에서 수정 → 저장 시 버전 증가. 상태: 초안 → 검토 요청 → 승인 → 발송 완료.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-DOC-04</td><td>DOCX · XLSX · PDF 다운로드. 이트너스 CI(로고·오렌지 헤더 라인·Noto Sans KR) 템플릿 적용, 하단에 출처·면책 문구 자동 삽입.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-DOC-05</td><td>승인되지 않은 문서는 워터마크("검토 전 초안")가 표시된 상태로만 출력된다.</td><td><span class="badge b-must">Must</span></td></tr>
+  </table>
+
+  <h3>9-7. 대시보드 및 조치 현황 (DASH / WF)</h3>
+  <table>
+    <tr><th style="width:110px">ID</th><th>요구사항</th><th style="width:80px">우선</th></tr>
+    <tr><td>FR-DASH-01</td><td>KPI 카드: 신규 개정 건수, 30/60/90일 내 시행 예정 법령, 영향 고객사 수, 변경 필요 항목 수, 기한 경과 미조치 건.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-DASH-02</td><td>시행일 타임라인(캘린더)과 고객사 급여 마감일을 겹쳐 표시한다.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-DASH-03</td><td>담당자별 진행 현황(상태별 건수), 고객사별 반영 완료율(검수 완료 ÷ 대상 건).</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-DASH-04</td><td>필터: 법령, 업무 영역, 판정 등급, 담당자, 고객사, 기한.</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-DASH-05</td><td>시스템 내 알림: 시행 D-30/D-14/D-7, 급여 마감 D-5, 조치 기한 경과. (매일 08:00 배치, 상단 알림 벨)</td><td><span class="badge b-should">Should</span></td></tr>
+    <tr><td>FR-WF-01</td><td>조치 건 담당자 지정·변경, 조치 기한(기본값: 첫 반영 급여 마감일 −5영업일) 설정.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-WF-02</td><td>상태 전이(7장 워크플로)는 권한별로 제한하며, 모든 전이에 코멘트·첨부(ERP 변경 화면 캡처 등)를 남길 수 있다.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-WF-03</td><td>AI 분석 결과는 REVIEWER 승인 전 '확정'으로 사용될 수 없다. 승인 시 승인자·일시·의견이 기록된다.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-WF-04</td><td>'검수 완료' 처리 시 검수 체크리스트(설정값 반영 확인, 테스트 급여 계산 대조, 고객사 안내 완료) 전 항목 체크를 필수로 한다.</td><td><span class="badge b-must">Must</span></td></tr>
+    <tr><td>FR-WF-05</td><td>이메일 알림(SMTP)은 설정 시에만 동작하는 선택 기능으로 둔다.</td><td><span class="badge b-should">Should</span></td></tr>
+  </table>
+</section>
+
+<!-- 10 -->
+<section id="s10">
+  <h2><span class="no">10</span>화면 요구사항</h2>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>ID</th><th>화면</th><th>URL</th><th>주요 구성 요소</th></tr>
+    <tr><td>SCR-00</td><td>로그인</td><td><code>/login</code></td><td>사번/비밀번호, 5회 실패 잠금</td></tr>
+    <tr><td>SCR-01</td><td>메인 대시보드</td><td><code>/</code></td><td>KPI 카드 5종, 시행 예정 타임라인, 미조치 Top 10, 담당자별 진행 막대, 고객사 완료율 표</td></tr>
+    <tr><td>SCR-02</td><td>법령 모니터링 목록</td><td><code>/laws</code></td><td>진행 상태 탭(입법예고/공포/시행), 업무영역 필터, 신규 배지, 수동 등록 버튼, 수집 실행 버튼(ADMIN)</td></tr>
+    <tr><td>SCR-03</td><td>법령 상세 · 신구 비교</td><td><code>/laws/&lt;id&gt;</code></td><td>좌우 diff, AI 요약, 추출 항목 표(수정 가능), 근거 조항·원문 링크, 검토 승인 패널</td></tr>
+    <tr><td>SCR-04</td><td>고객사 목록/상세</td><td><code>/clients</code>, <code>/clients/&lt;id&gt;</code></td><td>기본정보, 급여항목 마스터, 규정, ERP 설정값 탭, 버전 이력, Excel/PDF 업로드</td></tr>
+    <tr><td>SCR-05</td><td>업로드 추출 확인</td><td><code>/clients/&lt;id&gt;/imports/&lt;job&gt;</code></td><td>마스킹 미리보기, AI 추출 결과 vs 원문 대조, 항목별 승인/수정</td></tr>
+    <tr><td>SCR-06</td><td>AI 영향 분석</td><td><code>/impact</code></td><td>법령×고객사 매트릭스(판정 색상), 실행 버튼·진행률, 결과 상세 드로어(현재값→권장값, 근거)</td></tr>
+    <tr><td>SCR-07</td><td>급여 시뮬레이션</td><td><code>/simulation</code></td><td>고객사·개정 선택, 대표 케이스 편집, 전후 비교표, 차트, 계산식 펼쳐보기, Excel 내보내기</td></tr>
+    <tr><td>SCR-08</td><td>보고서 생성</td><td><code>/reports</code></td><td>문서 유형 선택, 미리보기·편집, 버전/승인 상태, DOCX·PDF·XLSX 다운로드</td></tr>
+    <tr><td>SCR-09</td><td>대응 현황 관리</td><td><code>/actions</code></td><td>칸반(5개 상태 컬럼) / 리스트 전환, 담당자·기한 일괄 지정, 코멘트·첨부, 검수 체크리스트</td></tr>
+    <tr><td>SCR-10</td><td>관리자</td><td><code>/admin</code></td><td>사용자·권한·고객사 배정, 수집원 설정, 요율표 관리, AI 설정(모델·한도), 감사 로그 조회</td></tr>
+  </table>
+  </div>
+  <h3>UI 디자인 가이드 (이트너스 CI 적용)</h3>
+  <table>
+    <tr><th>요소</th><th>값</th><th>적용 위치</th></tr>
+    <tr><td>Primary</td><td><span class="badge" style="background:#F26F30;color:#fff">#F26F30</span> Etners CI Orange (공식 로고 추출값)</td><td>주요 버튼, 활성 메뉴, KPI 강조, 변경 필요(경고 계열)</td></tr>
+    <tr><td>Secondary</td><td><span class="badge" style="background:#268096;color:#fff">#268096</span> Etners Teal</td><td>표 헤더, 보조 버튼, 링크, 적합/완료 상태</td></tr>
+    <tr><td>Accent</td><td><span class="badge" style="background:#FFE100;color:#444">#FFE100</span> / <span class="badge" style="background:#FE5F40;color:#fff">#FE5F40</span></td><td>검토 중 / 기한 경과·오류</td></tr>
+    <tr><td>Text</td><td>#373536 (CI 다크 · 제목) · #444 (본문) · #777 (보조)</td><td>전체</td></tr>
+    <tr><td>Font</td><td>Noto Sans KR (300/400/500/700), 대체 Malgun Gothic</td><td>전체</td></tr>
+    <tr><td>Logo</td><td><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAcQAAABUCAYAAAAcTkfoAAAACXBIWXMAAAsTAAALEwEAmpwYAAAE7mlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQiPz4gPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgOS4wLWMwMDAgNzkuMTcxYzI3ZiwgMjAyMi8wOC8xNi0xODowMjo0MyAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iIHhtbG5zOnBob3Rvc2hvcD0iaHR0cDovL25zLmFkb2JlLmNvbS9waG90b3Nob3AvMS4wLyIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0RXZ0PSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VFdmVudCMiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIDI0LjAgKFdpbmRvd3MpIiB4bXA6Q3JlYXRlRGF0ZT0iMjAyMi0xMi0wNlQxNjoyNTo1OCswOTowMCIgeG1wOk1vZGlmeURhdGU9IjIwMjItMTItMDZUMTY6MzI6MDYrMDk6MDAiIHhtcDpNZXRhZGF0YURhdGU9IjIwMjItMTItMDZUMTY6MzI6MDYrMDk6MDAiIGRjOmZvcm1hdD0iaW1hZ2UvcG5nIiBwaG90b3Nob3A6Q29sb3JNb2RlPSIzIiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOjNiN2UyNjA5LWJiODktYzU0MS1hY2Q4LTQ2NzA1MDQzMTZjNSIgeG1wTU06RG9jdW1lbnRJRD0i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" alt="etners" style="height:18px;vertical-align:middle"> 영문 기본형(흰 배경) · 유색 배경형(흰색) · 국문형(black/white) — PNG 1x/2x/5x, AI 원본</td><td>GNB(영문 기본형), 로그인·표지(유색 배경형), 공문서 머리말(국문형)</td></tr>
+    <tr><td>레이아웃</td><td>흰색 상단 GNB + 좌측 사이드 메뉴, 콘텐츠 배경 #F7F7F7, 카드 radius 12px</td><td>전체</td></tr>
+  </table>
+  <p style="font-size:13.5px">구현: Bootstrap 5 변수 재정의(<code>static/css/etners.css</code>)로 <code>--bs-primary:#F26F30</code>, <code>--bs-secondary:#268096</code>를 지정한다. 공식 CI 파일(etners_CI_all.zip)의 PNG는 <code>static/img/ci/</code>에 배치하고, 로고 비율 변형·재채색 없이 원본 그대로 사용한다. 로고 주변 여백은 로고 높이의 50% 이상 확보한다.</p>
+</section>
+
+<!-- 11 -->
+<section id="s11">
+  <h2><span class="no">11</span>데이터베이스 설계 (SQLite)</h2>
+  <div class="callout teal">SQLite 3 · WAL 모드 · <code>PRAGMA foreign_keys=ON</code> · 금액은 <strong>INTEGER(원 단위)</strong>, 요율은 <strong>TEXT(Decimal 문자열)</strong>로 저장하여 부동소수점 오차를 방지한다. 모든 테이블은 <code>created_at</code>, <code>updated_at</code>(ISO-8601 TEXT)을 가진다.</div>
+  <h3>ERD 개요</h3>
+<pre><code>users ─┬─< client_assignments >── clients ─┬─< client_profile_versions
+       │                                   ├─< pay_items
+       │                                   ├─< client_rules
+       │                                   ├─< erp_settings
+       │                                   └─< sample_cases
+law_sources ─< law_amendments ─┬─< law_articles (개정 전/후 조문)
+                               ├─< law_change_items ──┐
+                               └─< ai_analyses        │
+                                                      ▼
+clients ──< impact_results >── law_change_items ──< action_items ─< action_logs
+impact_results ─< simulations          rate_tables (요율·한도 버전)
+documents (client, amendment, type, version)   rag_chunks (FTS5 + embedding)
+audit_logs (모든 변경·승인·AI 호출)              notifications</code></pre>
+
+  <h3>주요 테이블 정의</h3>
+  <h4>users / client_assignments</h4>
+  <table>
+    <tr><th>컬럼</th><th>타입</th><th>설명</th></tr>
+    <tr><td>id</td><td>INTEGER PK</td><td></td></tr>
+    <tr><td>employee_no, name, email</td><td>TEXT UNIQUE / TEXT</td><td>사내 사용자</td></tr>
+    <tr><td>password_hash</td><td>TEXT</td><td>werkzeug pbkdf2/scrypt</td></tr>
+    <tr><td>role</td><td>TEXT CHECK</td><td>ADMIN / CONSULTANT / REVIEWER / VIEWER</td></tr>
+    <tr><td>is_active, failed_login, locked_until</td><td>INTEGER / TEXT</td><td>계정 잠금</td></tr>
+    <tr><td colspan="3"><code>client_assignments(user_id FK, client_id FK, role_in_client)</code> — PK(user_id, client_id)</td></tr>
+  </table>
+
+  <h4>law_sources / law_amendments / law_articles</h4>
+  <table>
+    <tr><th>컬럼</th><th>타입</th><th>설명</th></tr>
+    <tr><td colspan="3"><strong>law_sources</strong>: id, law_name, law_type(법률/시행령/시행규칙/고시/행정해석), api_law_id, ministry, domain_tags, is_active</td></tr>
+    <tr><td>law_amendments.id</td><td>INTEGER PK</td><td></td></tr>
+    <tr><td>source_id</td><td>FK → law_sources</td><td></td></tr>
+    <tr><td>title, promulgation_no</td><td>TEXT</td><td>개정 건명, 공포번호</td></tr>
+    <tr><td>stage</td><td>TEXT CHECK</td><td>PREANNOUNCE / PASSED / PROMULGATED / EFFECTIVE</td></tr>
+    <tr><td>is_confirmed</td><td>INTEGER</td><td>확정 법령 여부 (입법예고=0)</td></tr>
+    <tr><td>promulgated_on, effective_on</td><td>TEXT(DATE)</td><td>공포일, 시행일</td></tr>
+    <tr><td>reason, target_scope, exceptions, transitional</td><td>TEXT</td><td>개정 사유, 적용 대상, 예외, 경과조치</td></tr>
+    <tr><td>source_url, source_org</td><td>TEXT NOT NULL</td><td>공식 출처 (필수)</td></tr>
+    <tr><td>collected_by, collect_method</td><td>TEXT</td><td>API / MANUAL</td></tr>
+    <tr><td>review_status</td><td>TEXT</td><td>NEW / ANALYZED / APPROVED / REJECTED</td></tr>
+    <tr><td colspan="3"><strong>law_articles</strong>: id, amendment_id FK, article_ref(제00조 제0항 제0호), text_before, text_after, diff_html — UNIQUE(amendment_id, article_ref)</td></tr>
+  </table>
+
+  <h4>law_change_items (분석된 변경 단위)</h4>
+  <table>
+    <tr><th>컬럼</th><th>타입</th><th>설명</th></tr>
+    <tr><td>id, amendment_id, article_id</td><td>INTEGER / FK</td><td>근거 조항 연결 (NOT NULL)</td></tr>
+    <tr><td>domain</td><td>TEXT</td><td>PAYROLL / WHT(원천세) / INSURANCE / ATTENDANCE / SEVERANCE / YEAR_END / LEAVE</td></tr>
+    <tr><td>target_key</td><td>TEXT</td><td>표준 설정 키 (예: <code>nontax.meal.limit</code>, <code>ins.hi.rate</code>, <code>min_wage.hourly</code>)</td></tr>
+    <tr><td>value_before, value_after, unit</td><td>TEXT</td><td>원/%, 배율 등</td></tr>
+    <tr><td>condition_json</td><td>TEXT(JSON)</td><td>적용 조건 (규모, 업종, 근로형태 등)</td></tr>
+    <tr><td>effective_on</td><td>TEXT(DATE)</td><td>항목별 시행일 (경과조치 반영)</td></tr>
+    <tr><td>relevance</td><td>TEXT</td><td>HIGH / MID / LOW / NONE</td></tr>
+    <tr><td>needs_expert, confidence</td><td>INTEGER / REAL</td><td>전문가 검토 플래그, AI 확신도</td></tr>
+    <tr><td>citation_quote</td><td>TEXT</td><td>원문 인용 (원문 대조 검증 통과값)</td></tr>
+    <tr><td>status, approved_by, approved_at</td><td>TEXT / FK / TEXT</td><td>DRAFT / CONFIRMED / REJECTED</td></tr>
+  </table>
+
+  <h4>clients 및 하위 테이블</h4>
+  <table>
+    <tr><th>테이블</th><th>주요 컬럼</th></tr>
+    <tr><td>clients</td><td>id, code, name(가상), size_band(5인미만/5~29/30~299/300+), headcount, industry, work_types(JSON), pay_day, pay_period_rule(당월/익월), erp_product, erp_version, notes, is_active</td></tr>
+    <tr><td>client_profile_versions</td><td>id, client_id, version_no, snapshot_json, changed_by, change_reason</td></tr>
+    <tr><td>pay_items</td><td>id, client_id, code, name, category(기본급/수당/상여/복리후생), amount_rule, is_taxable, nontax_code, in_ordinary_wage, formula</td></tr>
+    <tr><td>client_rules</td><td>id, client_id, rule_type(ORDINARY_WAGE/OVERTIME/NIGHT/HOLIDAY/INSURANCE/LEAVE/ETC), content_text, params_json(가산율·소정근로시간 등)</td></tr>
+    <tr><td>erp_settings</td><td>id, client_id, setting_key(표준 키), setting_value, erp_native_key, verified_on — UNIQUE(client_id, setting_key)</td></tr>
+    <tr><td>sample_cases</td><td>id, client_id, label(예: "사원 3천만원"), monthly_pay_json, dependents, headcount_weight — 실명·주민번호 저장 금지</td></tr>
+  </table>
+
+  <h4>impact_results / simulations / action_items</h4>
+  <table>
+    <tr><th>테이블</th><th>주요 컬럼</th></tr>
+    <tr><td>impact_results</td><td>id, client_id, change_item_id, profile_version_id, verdict(CHANGE_REQUIRED/CHANGE_RECOMMENDED/COMPLIANT/NOT_APPLICABLE/NEEDS_EXPERT), current_value, required_value, recommended_setting, affected_pay_items(JSON), first_pay_month, action_summary, priority(H/M/L), match_method(RULE/AI), rationale, citation_ids(JSON, NOT EMPTY), reviewed_by, reviewed_at — UNIQUE(client_id, change_item_id, profile_version_id)</td></tr>
+    <tr><td>simulations</td><td>id, impact_result_id, client_id, rate_table_before_id, rate_table_after_id, input_json, result_json, total_monthly_delta, total_annual_delta, engine_version, created_by</td></tr>
+    <tr><td>action_items</td><td>id, impact_result_id, client_id, assignee_id, due_on, status(UNREVIEWED/IN_REVIEW/CHANGE_REQUESTED/APPLIED/VERIFIED), checklist_json, completed_at</td></tr>
+    <tr><td>action_logs</td><td>id, action_item_id, from_status, to_status, actor_id, comment, attachment_path</td></tr>
+  </table>
+
+  <h4>documents / rate_tables / rag_chunks / audit_logs / notifications</h4>
+  <table>
+    <tr><th>테이블</th><th>주요 컬럼</th></tr>
+    <tr><td>documents</td><td>id, client_id, amendment_id, doc_type(NOTICE/IMPACT_REPORT/ERP_REQUEST/RULE_REVIEW/CHECKLIST/COMPARE), version_no, content_html, status(DRAFT/REQUESTED/APPROVED/SENT), approved_by, file_path</td></tr>
+    <tr><td>rate_tables</td><td>id, key(예: ins.np.rate), value, valid_from, valid_to, source_url, change_item_id — 계산 엔진의 단일 기준표</td></tr>
+    <tr><td>rag_chunks</td><td>id, source_type(LAW/NOTICE/INTERP), source_id, article_ref, text, embedding(BLOB float32), + FTS5 가상테이블 <code>rag_fts(text)</code></td></tr>
+    <tr><td>ai_analyses</td><td>id, target_type, target_id, model, prompt_version, input_hash, output_json, tokens_in, tokens_out, latency_ms, masked(0/1)</td></tr>
+    <tr><td>audit_logs</td><td>id, actor_id, action(CREATE/UPDATE/APPROVE/REJECT/EXPORT/AI_CALL/LOGIN), entity, entity_id, before_json, after_json, ip, created_at — <strong>INSERT ONLY</strong> (UPDATE/DELETE 트리거로 차단)</td></tr>
+    <tr><td>notifications</td><td>id, user_id, type, message, link, is_read</td></tr>
+  </table>
+</section>
+
+<!-- 12 -->
+<section id="s12">
+  <h2><span class="no">12</span>API 명세 (Flask Blueprint · JSON)</h2>
+  <p>화면은 서버 렌더링(Jinja2)을 기본으로 하고, 비동기 작업·차트·HTMX 갱신용으로 아래 JSON API를 제공한다. 모든 API는 세션 인증 + CSRF 토큰 + 역할/고객사 권한 검사를 거친다.</p>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>Method</th><th>Endpoint</th><th>설명</th><th>권한</th></tr>
+    <tr><td>POST</td><td><code>/api/laws</code></td><td>개정 법령 수동 등록</td><td>CONSULTANT+</td></tr>
+    <tr><td>POST</td><td><code>/api/laws/collect</code></td><td>Open API 수집 즉시 실행</td><td>ADMIN</td></tr>
+    <tr><td>GET</td><td><code>/api/laws?stage=&amp;domain=&amp;from=&amp;to=</code></td><td>개정 목록 조회</td><td>ALL</td></tr>
+    <tr><td>GET</td><td><code>/api/laws/&lt;id&gt;/diff</code></td><td>신구 조문 대비</td><td>ALL</td></tr>
+    <tr><td>POST</td><td><code>/api/laws/&lt;id&gt;/analyze</code></td><td>AI 분석 실행 → change_items 초안 생성</td><td>CONSULTANT+</td></tr>
+    <tr><td>PATCH</td><td><code>/api/change-items/&lt;id&gt;</code></td><td>추출 값 수정</td><td>CONSULTANT+</td></tr>
+    <tr><td>POST</td><td><code>/api/change-items/&lt;id&gt;/approve</code></td><td>승인/반려 (comment 필수)</td><td>REVIEWER</td></tr>
+    <tr><td>GET/POST</td><td><code>/api/clients</code>, <code>/api/clients/&lt;id&gt;</code></td><td>고객사 CRUD</td><td>배정 CONSULTANT</td></tr>
+    <tr><td>POST</td><td><code>/api/clients/&lt;id&gt;/import</code></td><td>Excel/PDF 업로드 → 추출 job</td><td>배정 CONSULTANT</td></tr>
+    <tr><td>POST</td><td><code>/api/impact/run</code></td><td>{change_item_ids[], client_ids[]} 영향 분석 실행 (job_id 반환)</td><td>CONSULTANT+</td></tr>
+    <tr><td>GET</td><td><code>/api/jobs/&lt;job_id&gt;</code></td><td>백그라운드 작업 진행률</td><td>요청자</td></tr>
+    <tr><td>GET</td><td><code>/api/impact?client_id=&amp;verdict=</code></td><td>영향 분석 결과 조회</td><td>배정 사용자</td></tr>
+    <tr><td>POST</td><td><code>/api/simulations</code></td><td>시뮬레이션 실행</td><td>CONSULTANT+</td></tr>
+    <tr><td>POST</td><td><code>/api/documents</code></td><td>문서 생성 {client_id, amendment_id, doc_type}</td><td>CONSULTANT+</td></tr>
+    <tr><td>GET</td><td><code>/api/documents/&lt;id&gt;/export?fmt=docx|pdf|xlsx</code></td><td>문서 다운로드 (감사 로그 기록)</td><td>배정 사용자</td></tr>
+    <tr><td>PATCH</td><td><code>/api/actions/&lt;id&gt;</code></td><td>담당자·기한·상태 변경</td><td>권한별</td></tr>
+    <tr><td>GET</td><td><code>/api/dashboard/summary</code></td><td>KPI·차트 데이터</td><td>ALL</td></tr>
+  </table>
+  </div>
+  <h3>응답 예시 — 영향 분석 결과</h3>
+<pre><code>{
+  "id": 1024,
+  "client": {"id": 7, "name": "(가상) 한빛제조"},
+  "law": {"title": "소득세법 시행령 일부개정", "article_ref": "제12조 제2호",
+          "stage": "PROMULGATED", "is_confirmed": true,
+          "source_url": "https://www.law.go.kr/...", "effective_on": "2026-01-01"},
+  "target_key": "nontax.meal.limit",
+  "current_value": "200000", "required_value": "300000",
+  "verdict": "CHANGE_REQUIRED", "priority": "H",
+  "first_pay_month": "2026-01",
+  "recommended_setting": "ERP 비과세 식대 한도 200,000 → 300,000",
+  "affected_pay_items": ["식대"],
+  "needs_expert": false, "match_method": "RULE",
+  "citations": [{"article_ref": "제12조 제2호", "quote": "..."}]
+}</code></pre>
+</section>
+
+<!-- 13 -->
+<section id="s13">
+  <h2><span class="no">13</span>AI · RAG 설계</h2>
+  <h3>13-1. 역할 분담</h3>
+  <table>
+    <tr><th>작업</th><th>담당</th><th>비고</th></tr>
+    <tr><td>신구 조문 요약, 변경 항목 추출, 업무 분류</td><td>AI (LLM)</td><td>JSON Schema 구조화 출력, 담당자 확정 필요</td></tr>
+    <tr><td>서술형 고객 규정과 개정 기준의 의미 매칭</td><td>AI (보조)</td><td>규칙 매칭 불가 건에 한정</td></tr>
+    <tr><td>안내문 설명 문장 초안</td><td>AI</td><td>수치·날짜·조항은 템플릿 변수</td></tr>
+    <tr><td>설정값 비교, 판정, 우선순위, 반영월 산출</td><td>규칙 엔진</td><td>결정적(deterministic)</td></tr>
+    <tr><td>급여·보험료·세액 계산</td><td>규칙 엔진</td><td><strong>AI 사용 금지</strong></td></tr>
+  </table>
+  <h3>13-2. RAG 파이프라인</h3>
+  <div class="flow">
+    <div>조문·고시·해석 청킹<small>조/항 단위</small></div>
+    <div>FTS5 색인 + 임베딩 저장<small>SQLite BLOB</small></div>
+    <div>질의 시 하이브리드 검색<small>BM25 + 코사인</small></div>
+    <div>Top-k 근거 + 메타 주입<small>article_ref, url</small></div>
+    <div>구조화 응답 생성<small>citation 필수</small></div>
+    <div>인용 원문 대조 검증<small>불일치→전문가 검토</small></div>
+  </div>
+  <ul>
+    <li>벡터 DB를 별도 도입하지 않고 SQLite 내 BLOB + numpy 코사인 유사도로 처리한다(프로토타입 규모 수만 청크 이내 가정).</li>
+    <li>LLM Provider는 <code>services/ai/provider.py</code> 인터페이스로 추상화하여 모델 교체가 가능하도록 한다. 기본값은 Claude API(<code>claude-sonnet-5-5</code>, 고난도 분석은 <code>claude-opus-5-5</code>)이며 <code>.env</code>로 변경한다.</li>
+    <li>프롬프트는 <code>prompts/*.md</code> 파일로 버전 관리하고, 호출 시 <code>prompt_version</code>을 <code>ai_analyses</code>에 기록한다.</li>
+  </ul>
+  <h3>13-3. 출력 스키마 (법령 분석)</h3>
+<pre><code>{
+  "summary": "string (≤ 5 sentences)",
+  "payroll_relevance": "HIGH|MID|LOW|NONE",
+  "domains": ["PAYROLL","WHT","INSURANCE","ATTENDANCE","SEVERANCE","YEAR_END","LEAVE"],
+  "change_items": [{
+    "target_key": "nontax.meal.limit",
+    "value_before": "200000", "value_after": "300000", "unit": "KRW/month",
+    "conditions": {"size_band": null, "work_type": null},
+    "effective_on": "2026-01-01",
+    "article_ref": "제12조 제2호",
+    "citation_quote": "원문 그대로의 문장",
+    "confidence": 0.0~1.0,
+    "needs_expert": false, "expert_reason": null
+  }]
+}</code></pre>
+  <h3>13-4. 환각 방지 가드레일</h3>
+  <ul>
+    <li><strong>근거 없는 답변 금지</strong>: 시스템 프롬프트에 "제공된 근거 외 지식으로 수치를 단정하지 말 것, 불확실 시 needs_expert=true" 명시.</li>
+    <li><strong>인용 검증</strong>: <code>citation_quote</code>가 해당 조문 원문의 부분 문자열(공백 정규화)이 아니면 자동으로 전문가 검토 처리.</li>
+    <li><strong>수치 교차검증</strong>: 추출된 value_after가 조문 텍스트 내 숫자 패턴에 존재하는지 정규식 확인.</li>
+    <li><strong>확신도 임계값</strong>: confidence &lt; 0.7 → 전문가 검토.</li>
+    <li><strong>개정안 구분</strong>: stage가 PREANNOUNCE/PASSED이면 결과 전체를 "예정(미확정)"으로 표시하고 ERP 변경 요청서 생성을 막는다.</li>
+  </ul>
+</section>
+
+<!-- 14 -->
+<section id="s14">
+  <h2><span class="no">14</span>급여 계산 엔진 (규칙 기반)</h2>
+  <div class="callout warn"><strong>원칙</strong> — 모든 금액 계산은 <code>services/calc/engine.py</code>의 순수 함수로 구현하며, Python <code>Decimal</code>을 사용하고 법정 절사 규칙(원 단위 절사, 10원 미만 절사 등)을 요율표 메타데이터로 관리한다. 생성형 AI는 계산에 관여하지 않는다.</div>
+  <h3>계산 모듈</h3>
+  <table>
+    <tr><th>모듈</th><th>계산 내용</th><th>기준 데이터</th></tr>
+    <tr><td><code>insurance.py</code></td><td>국민연금(기준소득월액 상·하한), 건강보험, 장기요양, 고용보험(근로자/사업주, 사업장 규모별 고용안정·직업능력개발), 산재보험(업종 요율)</td><td>rate_tables: ins.*</td></tr>
+    <tr><td><code>withholding.py</code></td><td>근로소득 간이세액(간이세액표 조회), 지방소득세, 비과세 반영 과세소득</td><td>rate_tables: wht.*, simple_tax_table</td></tr>
+    <tr><td><code>wage.py</code></td><td>통상시급(통상임금 ÷ 월 소정근로시간), 연장·야간·휴일 가산수당, 최저임금 충족 여부</td><td>client_rules, min_wage.*</td></tr>
+    <tr><td><code>severance.py</code></td><td>평균임금 기반 퇴직금 추정</td><td>sample_cases</td></tr>
+    <tr><td><code>aggregate.py</code></td><td>대표 케이스 × 가중 인원 → 월별/연간 인건비, 근로자·기업 부담 분리</td><td>sample_cases.headcount_weight</td></tr>
+  </table>
+  <h3>계산 흐름</h3>
+<pre><code>result_before = engine.calc(case, rates=rate_tables.as_of(effective_on - 1day), rules=client_rules)
+result_after  = engine.calc(case, rates=rate_tables.as_of(effective_on),          rules=client_rules)
+delta = diff(result_after, result_before)   # 항목별 증감 + 계산 trace 저장</code></pre>
+  <ul>
+    <li>모든 결과는 <strong>계산 trace</strong>(적용 요율, 중간값, 절사 규칙)를 함께 반환하여 화면 "계산식 펼쳐보기"에 표시한다.</li>
+    <li>골든 테스트: 공단·국세청 공식 계산기 결과와 대조한 테스트 케이스 30건 이상을 <code>tests/golden/</code>에 둔다.</li>
+    <li>요율표는 승인된 <code>law_change_items</code>로부터만 새 버전을 생성(ADMIN 승인)하여 계산 기준의 출처를 추적한다.</li>
+  </ul>
+</section>
+
+<!-- 15 -->
+<section id="s15">
+  <h2><span class="no">15</span>보안 및 정확성 요구사항</h2>
+  <table>
+    <tr><th style="width:110px">ID</th><th>요구사항</th><th>구현 방안</th></tr>
+    <tr><td>SEC-01</td><td>개발·테스트 단계는 가상 고객사 데이터만 사용</td><td><code>seeds/</code>에 가상 고객사 10개, 대표 케이스 50건 제공. 운영 DB와 분리</td></tr>
+    <tr><td>SEC-02</td><td>실제 임직원 개인정보를 외부 AI에 입력 금지</td><td>PIIMasker(주민번호·외국인등록번호·계좌·전화·이메일·성명 패턴) 필수 통과, 마스킹 실패 시 호출 차단, sample_cases에 이름 필드 없음</td></tr>
+    <tr><td>SEC-03</td><td>고객사별 데이터 접근 권한 분리</td><td>client_assignments 기반 쿼리 필터 + 라우트 데코레이터, 타 고객사 ID 접근 시 403 및 감사 로그</td></tr>
+    <tr><td>SEC-04</td><td>AI 결과에 공식 출처·근거 조항 필수 표시</td><td>citation_ids 빈 값 저장 불가(DB CHECK + 서비스 검증)</td></tr>
+    <tr><td>SEC-05</td><td>개정안과 확정 법령 명확 구분</td><td>stage/is_confirmed 배지, 미확정 건 ERP 변경 요청서 생성 차단</td></tr>
+    <tr><td>SEC-06</td><td>근거 부족 시 임의 답변 금지</td><td>13-4 가드레일, NEEDS_EXPERT 판정</td></tr>
+    <tr><td>SEC-07</td><td>ERP 자동 변경 금지, 승인 필수</td><td>ERP 쓰기 API 미구현(설계상 배제), 요청서는 승인 후에만 워터마크 없이 출력</td></tr>
+    <tr><td>SEC-08</td><td>분석·승인 이력 저장</td><td>audit_logs INSERT ONLY, AI 호출 입력 해시·출력 저장, 5년 보관</td></tr>
+    <tr><td>SEC-09</td><td>웹 보안 기본</td><td>CSRF, 세션 쿠키 HttpOnly/SameSite=Lax/Secure, 비밀번호 해시, 로그인 5회 실패 잠금, 업로드 확장자·크기(20MB) 제한, ORM 파라미터 바인딩</td></tr>
+    <tr><td>SEC-10</td><td>비밀정보 관리</td><td>API 키는 <code>.env</code>(git 제외), 로그에 키·개인정보 미기록</td></tr>
+  </table>
+  <div class="callout">AI 생성 결과 및 문서 하단에는 다음 면책 문구를 표시한다: <em>"본 결과는 AI 분석을 포함한 업무 참고자료로, 최종 판단은 담당 전문가의 검토를 거쳐야 합니다. 근거: [법령명 조항, 출처 URL]"</em></div>
+</section>
+
+<!-- 16 -->
+<section id="s16">
+  <h2><span class="no">16</span>비기능 요구사항</h2>
+  <table>
+    <tr><th>구분</th><th>요구사항</th></tr>
+    <tr><td>성능</td><td>화면 응답 2초 이내(AI 호출 제외), 고객사 50곳 × 개정 항목 10건 영향 분석(규칙 매칭) 1분 이내, AI 분석은 비동기 처리</td></tr>
+    <tr><td>동시성</td><td>동시 사용자 20명 기준. SQLite WAL 모드, 쓰기 트랜잭션 짧게 유지, busy_timeout 5000ms</td></tr>
+    <tr><td>가용성</td><td>사내 프로토타입 기준 업무시간 가용. AI API 장애 시 수동 입력·규칙 엔진 기능은 정상 동작</td></tr>
+    <tr><td>백업</td><td>매일 SQLite 온라인 백업(<code>.backup</code>) 7일분 보관, 업로드 파일 동시 백업</td></tr>
+    <tr><td>로깅</td><td>애플리케이션 로그(rotating), AI 호출 비용·토큰 집계</td></tr>
+    <tr><td>호환성</td><td>Chrome·Edge 최신 버전, 1366px 이상 해상도</td></tr>
+    <tr><td>유지보수</td><td>PEP8 + ruff, 타입 힌트, 서비스 계층 테스트 커버리지 80% 이상</td></tr>
+    <tr><td>확장성</td><td>운영 전환 시 PostgreSQL 이관 가능하도록 SQLAlchemy 표준 문법만 사용 (FTS5 부분은 어댑터 분리)</td></tr>
+    <tr><td>배포</td><td>Windows 사내 서버 기준 waitress, 또는 Docker 컨테이너(gunicorn). <code>flask --app run init-db / seed</code> 명령 제공</td></tr>
+  </table>
+</section>
+
+<!-- 17 -->
+<section id="s17">
+  <h2><span class="no">17</span>개발 일정 (안, 10주)</h2>
+  <table>
+    <tr><th>단계</th><th>기간</th><th>주요 작업</th><th>산출물</th></tr>
+    <tr><td><strong>Sprint 0</strong> 설계</td><td>1주</td><td>요구사항 확정, 표준 설정 키(target_key) 사전 정의, DB 스키마, UI 시안(이트너스 CI)</td><td>설계서, ERD, 화면 시안</td></tr>
+    <tr><td><strong>Sprint 1</strong> 기반</td><td>2주</td><td>Flask 골격, 인증·권한, 고객사 관리(CRUD·버전), 법령 수동 등록·신구 대비, 감사 로그</td><td>SCR-00/02/03/04</td></tr>
+    <tr><td><strong>Sprint 2</strong> AI 분석</td><td>2주</td><td>AI Provider·프롬프트, 구조화 추출, 인용 검증, RAG 색인, 검토·승인</td><td>법령 분석 모듈</td></tr>
+    <tr><td><strong>Sprint 3</strong> 영향 분석</td><td>2주</td><td>규칙 매칭 엔진, 5단계 판정, 반영월·우선순위, 조치 건 생성, 대응 현황(칸반)</td><td>SCR-06/09</td></tr>
+    <tr><td><strong>Sprint 4</strong> 계산·문서</td><td>2주</td><td>계산 엔진·골든 테스트, 시뮬레이션 화면, 문서 6종 템플릿·출력, Excel/PDF 업로드</td><td>SCR-05/07/08</td></tr>
+    <tr><td><strong>Sprint 5</strong> 통합</td><td>1주</td><td>대시보드·알림, Open API 자동 수집, 통합 테스트, KPI 측정 준비, 사용자 교육</td><td>SCR-01, 테스트 보고서</td></tr>
+  </table>
+</section>
+
+<!-- 18 -->
+<section id="s18">
+  <h2><span class="no">18</span>테스트 및 인수 기준</h2>
+  <h3>테스트 전략</h3>
+  <ul>
+    <li><strong>단위</strong>: 계산 엔진, 판정 규칙, 반영월 산출, PII 마스킹, 인용 검증 (pytest)</li>
+    <li><strong>골든셋</strong>: 최근 3개년 실제 개정 사례(최저임금, 4대보험 요율, 비과세 한도 등) 20건 × 가상 고객사 10곳에 대해 전문가가 작성한 정답 판정표</li>
+    <li><strong>통합</strong>: 등록 → 분석 → 승인 → 영향 분석 → 시뮬레이션 → 문서 → 검수 완료 E2E 시나리오</li>
+    <li><strong>권한</strong>: 비배정 고객사 접근, 자기 승인, 미확정 법령 요청서 생성 시도 등 부정 시나리오</li>
+    <li><strong>AI 회귀</strong>: 프롬프트 변경 시 골든셋 재실행, 탐지율 하락 시 배포 차단</li>
+  </ul>
+  <h3>인수 기준 (Acceptance Criteria)</h3>
+  <table>
+    <tr><th style="width:90px">AC</th><th>기준</th></tr>
+    <tr><td>AC-01</td><td>골든셋 기준 '변경 필요/변경 권고' 항목 탐지율(Recall) ≥ 95%</td></tr>
+    <tr><td>AC-02</td><td>저장된 모든 분석 결과의 출처·근거 조항 연결률 100%</td></tr>
+    <tr><td>AC-03</td><td>시뮬레이션 결과가 골든 테스트(공식 계산기 대조) 30건과 원 단위까지 일치</td></tr>
+    <tr><td>AC-04</td><td>AI 호출 로그 전수 검사 시 마스킹 전 PII 패턴 0건</td></tr>
+    <tr><td>AC-05</td><td>승인·상태 변경 건 100%가 audit_logs에 기록되고 수정·삭제 불가</td></tr>
+    <tr><td>AC-06</td><td>미확정(입법예고) 법령으로 ERP 변경 요청서 생성 불가</td></tr>
+    <tr><td>AC-07</td><td>CONSULTANT가 비배정 고객사 데이터에 접근 시 403 응답</td></tr>
+    <tr><td>AC-08</td><td>문서 6종이 이트너스 CI 템플릿으로 DOCX/PDF 출력되며 출처·면책 문구 포함</td></tr>
+  </table>
+</section>
+
+<!-- 19 -->
+<section id="s19">
+  <h2><span class="no">19</span>최종 산출물</h2>
+  <div class="cards">
+    <div class="card"><h5>웹 프로토타입</h5><p>Flask 기반 AI 법령 영향 분석 시스템 (소스·실행 가이드)</p></div>
+    <div class="card"><h5>고객사 DB</h5><p>급여 규정 및 ERP 설정 SQLite DB + 가상 시드 데이터</p></div>
+    <div class="card"><h5>법령 분석 모듈</h5><p>수집·AI 분석·RAG·인용 검증</p></div>
+    <div class="card teal"><h5>영향 분석 보고서</h5><p>고객사별 판정 결과 및 대응 방안</p></div>
+    <div class="card teal"><h5>시뮬레이션 모듈</h5><p>규칙 기반 급여·인건비 계산 엔진 + 골든 테스트</p></div>
+    <div class="card teal"><h5>문서 템플릿</h5><p>안내문, ERP 변경 요청서 등 6종 (이트너스 CI)</p></div>
+    <div class="card"><h5>대시보드</h5><p>조치 현황 관리·알림</p></div>
+    <div class="card"><h5>문서류</h5><p>설계서, API 명세, 테스트 보고서, 운영 매뉴얼</p></div>
+  </div>
+</section>
+
+<!-- 20 -->
+<section id="s20">
+  <h2><span class="no">20</span>리스크 및 가정</h2>
+  <table>
+    <tr><th>리스크</th><th>영향</th><th>대응</th></tr>
+    <tr><td>Open API가 고시·행정해석을 미제공</td><td>수집 누락</td><td>수동 등록 + 출처 링크 필수, 기관별 체크리스트로 주기 점검</td></tr>
+    <tr><td>AI 추출 오류·환각</td><td>잘못된 판정</td><td>인용 검증·수치 교차검증·전문가 승인 전 미확정 처리</td></tr>
+    <tr><td>고객사 규정의 비정형성</td><td>매칭 정확도 저하</td><td>표준 설정 키 사전, Excel 표준 템플릿 우선, NEEDS_EXPERT 분류</td></tr>
+    <tr><td>간이세액표 등 대형 표 데이터 갱신</td><td>계산 오류</td><td>요율표 버전 관리 + 골든 테스트 자동 실행</td></tr>
+    <tr><td>SQLite 동시 쓰기 한계</td><td>대규모 사용 시 지연</td><td>WAL, 짧은 트랜잭션, 운영 전환 시 PostgreSQL 이관 경로 확보</td></tr>
+  </table>
+  <h3>가정 및 확인 필요 사항</h3>
+  <ul>
+    <li>국가법령정보 공동활용 Open API 이용 신청(인증키 발급)은 요청 부서가 진행한다.</li>
+    <li>외부 생성형 AI API 사용에 대한 사내 보안 승인 및 데이터 처리 기준을 사전에 확보한다.</li>
+    <li>이트너스 공식 CI 파일(영문·국문, PNG/AI)은 제공 완료되었으며, 별도 CI 사용 가이드(여백·최소 크기 규정)가 있으면 추가 반영한다.</li>
+    <li>골든셋 정답 판정표 작성을 위한 세무·노무 전문가 검토 시간을 확보한다.</li>
+    <li>ESRM·ERP 연동, 챗봇, 고객사 자동 알림은 Phase 2에서 별도 요청서로 다룬다.</li>
+  </ul>
+</section>
+
+</main>
+</div>
+
+<footer><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAcQAAABUCAYAAAAcTkfoAAAACXBIWXMAAAsTAAALEwEAmpwYAAAE7mlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQiPz4gPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgOS4wLWMwMDAgNzkuMTcxYzI3ZiwgMjAyMi8wOC8xNi0xODowMjo0MyAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iIHhtbG5zOnBob3Rvc2hvcD0iaHR0cDovL25zLmFkb2JlLmNvbS9waG90b3Nob3AvMS4wLyIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0RXZ0PSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VFdmVudCMiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIDI0LjAgKFdpbmRvd3MpIiB4bXA6Q3JlYXRlRGF0ZT0iMjAyMi0xMi0wNlQxNjoyNTo1OCswOTowMCIgeG1wOk1vZGlmeURhdGU9IjIwMjItMTItMDZUMTY6MzI6MDYrMDk6MDAiIHhtcDpNZXRhZGF0YURhdGU9IjIwMjItMTItMDZUMTY6MzI6MDYrMDk6MDAiIGRjOmZvcm1hdD0iaW1hZ2UvcG5nIiBwaG90b3Nob3A6Q29sb3JNb2RlPSIzIiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOjNiN2UyNjA5LWJiODktYzU0MS1hY2Q4LTQ2NzA1MDQzMTZjNSIgeG1wTU06RG9jdW1lbnRJRD0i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" alt="etners" style="height:16px;vertical-align:-3px;margin-right:6px"> · Payroll Law Intelligence 개발요청서 v1.0 · 사내 검토용 (가상 데이터 기준)</footer>
+</body>
+</html>

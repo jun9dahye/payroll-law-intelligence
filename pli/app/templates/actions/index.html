@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}대응 현황 관리{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>대응 현황 관리</h1><div class="sub">미검토 → 검토 중 → 변경 요청 → 적용 완료 → 검수 완료</div></div>
+  <div class="btn-group"><a href="{{ url_for('actions.index', view='board') }}" class="btn btn-sm {{ 'btn-primary' if view == 'board' else 'btn-outline-primary' }}">칸반</a>
+    <a href="{{ url_for('actions.index', view='list') }}" class="btn btn-sm {{ 'btn-primary' if view == 'list' else 'btn-outline-primary' }}">리스트</a></div></div>
+<form class="card p-2 mb-3 d-flex flex-row gap-2 align-items-center"><input type="hidden" name="view" value="{{ view }}">
+  <select name="assignee" class="form-select form-select-sm" style="width:auto"><option value="">담당자 전체</option>{% for u in staff %}<option value="{{ u.id }}" {{ 'selected' if f.get('assignee') == u.id|string }}>{{ u.name }}</option>{% endfor %}</select>
+  <select name="client" class="form-select form-select-sm" style="width:auto"><option value="">고객사 전체</option>{% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if f.get('client') == c.id|string }}>{{ c.name }}</option>{% endfor %}</select>
+  <select name="verdict" class="form-select form-select-sm" style="width:auto"><option value="">판정 전체</option>{% for k, v in VERDICTS.items() %}<option value="{{ k }}" {{ 'selected' if f.get('verdict') == k }}>{{ v }}</option>{% endfor %}</select>
+  <label class="small text-nowrap"><input type="checkbox" name="all" value="1" {{ 'checked' if f.get('all') }}> 적합·대상 아님 포함</label>
+  <button class="btn btn-sm btn-secondary">필터</button></form>
+
+{% if view == 'board' %}
+<div class="board">
+  {% for s, lbl in ACTION_STATUSES.items() %}
+  <div class="col"><h6><span>{{ ui.status(s) }}</span><span class="text-muted">{{ cols[s]|length }}</span></h6>
+    {% for a in cols[s] %}
+    <a class="item p{{ a.impact.priority }}" href="{{ url_for('actions.detail', aid=a.id) }}">
+      <div class="t">{{ a.client.name }}</div>
+      <div>{{ a.impact.change_item.description }}</div>
+      <div class="mt-1">{{ ui.verdict(a.impact.verdict) }}{% if a.impact.is_tentative %} <span class="badge-pill tentative">예정</span>{% endif %}</div>
+      <div class="d-flex justify-content-between mt-1 text-muted"><span>{{ a.assignee.name if a.assignee else '미지정' }}</span>
+        <span class="{{ 'text-danger fw-bold' if a.due_on and a.due_on < today and s != 'VERIFIED' }}">{{ a.due_on or '' }}</span></div>
+    </a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<form method="post" action="{{ url_for('actions.bulk_assign') }}" class="card">{{ ui.csrf() }}
+  <div class="p-2 d-flex gap-2 align-items-center border-bottom"><span class="small">선택 항목 일괄 지정:</span>
+    <select name="assignee_id" class="form-select form-select-sm" style="width:auto"><option value="">(담당자 유지)</option>{% for u in staff %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select>
+    <input type="date" name="due_on" class="form-control form-control-sm" style="width:auto"><button class="btn btn-sm btn-primary">적용</button></div>
+  <table class="table mb-0"><thead><tr><th><input type="checkbox" onclick="document.querySelectorAll('[name=ids]').forEach(c=>c.checked=this.checked)"></th><th>우선</th><th>고객사</th><th>변경 항목</th><th>판정</th><th>상태</th><th>담당</th><th>기한</th></tr></thead><tbody>
+  {% for a in rows %}<tr><td><input type="checkbox" name="ids" value="{{ a.id }}"></td><td>{{ ui.pri(a.impact.priority) }}</td><td>{{ a.client.name }}</td>
+    <td><a href="{{ url_for('actions.detail', aid=a.id) }}">{{ a.impact.change_item.description }}</a></td><td>{{ ui.verdict(a.impact.verdict) }}</td><td>{{ ui.status(a.status) }}</td>
+    <td>{{ a.assignee.name if a.assignee else '미지정' }}</td><td class="{{ 'text-danger fw-bold' if a.due_on and a.due_on < today and a.status != 'VERIFIED' }}">{{ a.due_on or '-' }}</td></tr>
+  {% else %}<tr><td colspan="8" class="text-muted text-center py-4">조치 건이 없습니다.</td></tr>{% endfor %}
+  </tbody></table></form>
+{% endif %}
+{% endblock %}

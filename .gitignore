@@ -1,0 +1,12 @@
+# 비밀값·로컬 데이터
+.env
+pli/instance/
+pli/uploads/
+pli/exports/
+.claude/settings.local.json
+pli/.claude/settings.local.json
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/

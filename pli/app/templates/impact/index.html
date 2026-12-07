@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}AI 영향 분석{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>AI 영향 분석</h1><div class="sub">개정 변경 항목 × 고객사 급여 규정·ERP 설정 비교 (1차 규칙 매칭, 2차 AI 보조)</div></div></div>
+
+{% if current_user.role != 'VIEWER' %}
+<form method="post" action="{{ url_for('impact.run') }}" class="card p-3 mb-3">{{ ui.csrf() }}
+  <div class="row g-3">
+    <div class="col-lg-7"><label class="form-label fw-bold">변경 항목 선택</label>
+      <div style="max-height:220px;overflow:auto" class="border rounded p-2">
+      {% for it in items %}
+      <label class="d-block small mb-1"><input type="checkbox" name="item_ids" value="{{ it.id }}" {{ 'checked' if it.status == 'CONFIRMED' }}>
+        {{ ui.item_status(it.status) }} <b>{{ it.description }}</b> <span class="text-muted">· {{ it.amendment.title }} · 시행 {{ it.effective_on }}</span>
+        {% if not it.amendment.is_confirmed %}<span class="badge-pill tentative">확정 아님</span>{% endif %}</label>
+      {% else %}<span class="text-muted">법령 모니터링에서 변경 항목을 먼저 만드세요.</span>{% endfor %}
+      </div></div>
+    <div class="col-lg-3"><label class="form-label fw-bold">고객사 (비우면 전체)</label>
+      <select name="client_ids" multiple class="form-select" size="8">{% for c in clients %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="col-lg-2 d-flex flex-column justify-content-end"><button class="btn btn-primary w-100 py-2">영향 분석 실행</button>
+      <small class="text-muted mt-2">초안(승인 전) 항목도 분석은 되며 결과에 '예정'으로 표시됩니다.</small></div>
+  </div>
+</form>
+{% endif %}
+
+<div class="card mb-3">
+  <div class="card-header">고객사 × 변경 항목 판정 매트릭스</div>
+  <div class="table-responsive">
+  <table class="table matrix mb-0">
+    <thead><tr><th>고객사</th>{% for it in items %}<th class="rot" title="{{ it.amendment.title }}">{{ it.description }}<div style="font-weight:400;opacity:.8">{{ it.effective_on }}</div></th>{% endfor %}</tr></thead>
+    <tbody>{% for c in clients %}<tr><td class="fw-bold text-nowrap">{{ c.name }}</td>
+      {% for it in items %}{% set r = cell.get((c.id, it.id)) %}
+      <td class="cell">{% if r %}<a href="{{ url_for('impact.detail', rid=r.id) }}" class="{{ r.verdict|vclass }}">{{ r.verdict_label }}{{ ' *' if r.is_tentative }}</a>{% else %}<span class="text-muted">·</span>{% endif %}</td>{% endfor %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="small text-muted p-2">* 미확정 법령 또는 검토자 승인 전 항목 기반의 예정 결과</div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center"><span>분석 결과 목록</span>
+    <form class="m-0"><select name="verdict" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">판정 전체</option>{% for k, v in VERDICTS.items() %}<option value="{{ k }}" {{ 'selected' if verdict == k }}>{{ v }}</option>{% endfor %}</select></form></div>
+  <div class="table-responsive">
+  <table class="table mb-0">
+    <thead><tr><th>우선</th><th>고객사</th><th>변경 항목 · 근거</th><th>현재값</th><th>개정 기준</th><th>판정</th><th>권장 조치</th><th>첫 반영 급여</th></tr></thead>
+    <tbody>
+    {% for r in results %}
+    <tr><td>{{ ui.pri(r.priority) }}</td><td class="text-nowrap">{{ r.client.name }}</td>
+      <td><a href="{{ url_for('impact.detail', rid=r.id) }}">{{ r.change_item.description }}</a><div class="small text-muted">{{ r.change_item.amendment.title }} {{ r.change_item.article.article_ref }}</div></td>
+      <td class="text-nowrap">{{ r.current_value or '-' }}</td><td class="text-nowrap fw-bold">{{ r.required_value or '-' }}</td>
+      <td>{{ ui.verdict(r.verdict) }}{% if r.is_tentative %} <span class="badge-pill tentative">예정</span>{% endif %}{% if r.match_method == 'AI' %} <span class="badge-pill v-ok">AI</span>{% endif %}</td>
+      <td class="small">{{ r.recommended_setting or r.action_summary or '-' }}</td>
+      <td class="text-nowrap">{{ r.first_pay_month or '-' }}<div class="small text-muted">지급 {{ r.first_pay_date or '-' }}</div></td></tr>
+    {% else %}<tr><td colspan="8" class="text-center text-muted py-4">분석 결과가 없습니다.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

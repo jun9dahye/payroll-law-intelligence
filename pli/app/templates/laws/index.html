@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}법령 모니터링{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>법령 모니터링</h1><div class="sub">Payroll 관련 법령·고시·행정해석 개정사항</div></div>
+  <div class="d-flex gap-2">
+    {% if current_user.role == 'ADMIN' %}
+    <form method="post" action="{{ url_for('laws.run_collect') }}">{{ ui.csrf() }}<button class="btn btn-outline-secondary btn-sm">Open API 수집 실행</button></form>
+    {% endif %}
+    {% if current_user.role != 'VIEWER' %}<a href="{{ url_for('laws.new') }}" class="btn btn-primary btn-sm">+ 개정 법령 등록</a>{% endif %}
+  </div>
+</div>
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link {{ 'active' if not stage }}" href="{{ url_for('laws.index', domain=domain) }}">전체</a></li>
+  {% for k, v in M.LAW_STAGES.items() %}
+  <li class="nav-item"><a class="nav-link {{ 'active' if stage == k }}" href="{{ url_for('laws.index', stage=k, domain=domain) }}">{{ v }}</a></li>
+  {% endfor %}
+  <li class="ms-auto">
+    <form class="d-flex gap-2"><input type="hidden" name="stage" value="{{ stage }}">
+      <select name="domain" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">업무 영역 전체</option>
+        {% for k, v in M.DOMAINS.items() %}<option value="{{ k }}" {{ 'selected' if domain == k }}>{{ v }}</option>{% endfor %}
+      </select></form>
+  </li>
+</ul>
+<div class="card">
+<table class="table mb-0">
+  <thead><tr><th>법령 / 개정 건</th><th>진행 상태</th><th>공포일</th><th>시행일</th><th>업무 영역</th><th>관련성</th><th>분석</th><th>출처</th></tr></thead>
+  <tbody>
+  {% for am in rows %}
+  <tr>
+    <td><a href="{{ url_for('laws.detail', aid=am.id) }}" class="fw-bold">{{ am.title }}</a>
+      {% if am.review_status == 'NEW' %} <span class="badge-pill v-req">신규</span>{% endif %}
+      <div class="small text-muted">{{ am.source.law_name if am.source else '' }} {{ am.promulgation_no or '' }}</div></td>
+    <td>{{ ui.stage(am) }}</td>
+    <td class="text-nowrap">{{ am.promulgated_on or '-' }}</td>
+    <td class="text-nowrap fw-bold">{{ am.effective_on or '-' }}</td>
+    <td>{% for d in am.domain_list %}<span class="badge-pill v-ok me-1">{{ M.DOMAINS.get(d, d) }}</span>{% endfor %}</td>
+    <td>{{ {'HIGH':'상','MID':'중','LOW':'하','NONE':'무관'}.get(am.ai_relevance, '-') }}</td>
+    <td>{{ {'NEW':'미분석','ANALYZED':'분석됨(승인 대기)','APPROVED':'승인','REJECTED':'반려'}.get(am.review_status) }}</td>
+    <td><a href="{{ am.source_url }}" target="_blank" rel="noopener" class="small">{{ am.source_org }} ↗</a></td>
+  </tr>
+  {% else %}<tr><td colspan="8" class="text-center text-muted py-4">개정 법령이 없습니다.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

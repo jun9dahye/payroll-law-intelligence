@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}보고서 생성{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>보고서 생성</h1><div class="sub">안내문 · 영향 분석 보고서 · ERP 변경 요청서 · 규정 검토안 · 체크리스트 · 비교표</div></div></div>
+{% if current_user.role in ('ADMIN','CONSULTANT') %}
+<form method="post" action="{{ url_for('reports.new') }}" class="card p-3 mb-3">{{ ui.csrf() }}
+  <div class="row g-3 align-items-end">
+    <div class="col-md-3"><label class="form-label">고객사</label><select name="client_id" class="form-select">{% for c in clients %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label">개정 법령</label><select name="amendment_id" class="form-select">{% for a in amendments %}<option value="{{ a.id }}">{{ a.title }} ({{ a.stage_label }})</option>{% endfor %}</select></div>
+    <div class="col-md-3"><label class="form-label">문서 유형</label><select name="doc_type" class="form-select">{% for k, v in DOC_TYPES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><button class="btn btn-primary w-100">초안 생성</button></div>
+  </div>
+  <div class="small text-muted mt-2">수치·날짜·조항은 시스템 데이터로 채우고, 설명 문단만 AI가 작성합니다. 승인 전 문서는 '검토 전 초안' 워터마크가 붙습니다.</div>
+</form>
+{% endif %}
+<div class="card"><table class="table mb-0"><thead><tr><th>#</th><th>문서</th><th>유형</th><th>고객사</th><th>버전</th><th>상태</th><th>작성</th><th>승인</th></tr></thead><tbody>
+{% for d in docs %}<tr><td>{{ d.id }}</td><td><a href="{{ url_for('reports.edit', did=d.id) }}">{{ d.title }}</a></td><td>{{ d.type_label }}</td><td>{{ d.client.name }}</td><td>v{{ d.version_no }}</td>
+  <td><span class="badge-pill {{ {'DRAFT':'v-na','REQUESTED':'v-exp','APPROVED':'v-ok','SENT':'s-ver'}[d.status] }}">{{ d.status_label }}</span></td>
+  <td>{{ d.creator.name if d.creator else '-' }}</td><td>{{ d.approver.name if d.approver else '-' }}</td></tr>
+{% else %}<tr><td colspan="8" class="text-muted text-center py-4">생성된 문서가 없습니다.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

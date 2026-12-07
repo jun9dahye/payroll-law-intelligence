@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}급여 시뮬레이션{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>급여 시뮬레이션</h1><div class="sub">개정 전후 근로자·기업 부담, 과세소득, 실수령액, 인건비 변동 — 규칙 기반 계산(AI 미사용)</div></div></div>
+{% if current_user.role != 'VIEWER' %}
+<form method="post" action="{{ url_for('simulation.run') }}" class="card p-3 mb-3">{{ ui.csrf() }}
+  <div class="row g-3 align-items-end">
+    <div class="col-md-4"><label class="form-label">고객사</label><select name="client_id" class="form-select">{% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if request.args.get('client')|int == c.id }}>{{ c.name }} (케이스 {{ c.sample_cases|length }})</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label">변경 항목</label><select name="item_id" class="form-select">{% for it in items %}<option value="{{ it.id }}" {{ 'selected' if request.args.get('item')|int == it.id }}>{{ it.description }} · 시행 {{ it.effective_on }}{{ ' (초안)' if it.status != 'CONFIRMED' }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><button class="btn btn-primary w-100">계산</button></div>
+  </div>
+  <div class="small text-muted mt-2">개정 전 = 시행일 전날 기준표, 개정 후 = 같은 기준표에 선택한 변경 항목만 반영. 최저임금 항목은 미달 케이스의 기본급을 최저임금 수준으로 올려 추가 비용을 계산합니다.</div>
+</form>
+{% endif %}
+<div class="card"><div class="card-header">최근 시뮬레이션</div>
+<table class="table mb-0"><thead><tr><th>#</th><th>고객사</th><th>변경 항목</th><th>기준일</th><th>월 인건비 변동</th><th>연 인건비 변동</th><th>일시</th></tr></thead><tbody>
+{% for s in history %}<tr><td><a href="{{ url_for('simulation.detail', sid=s.id) }}">{{ s.id }}</a></td><td>{{ s.client.name }}</td><td>{{ s.change_item.description }}</td><td>{{ s.base_date }}</td><td>{{ s.total_monthly_delta|signed }}</td><td>{{ s.total_annual_delta|signed }}</td><td>{{ s.created_at[:16] }}</td></tr>
+{% else %}<tr><td colspan="7" class="text-muted text-center py-4">시뮬레이션 이력이 없습니다.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

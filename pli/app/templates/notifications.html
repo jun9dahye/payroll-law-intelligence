@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}알림{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>알림</h1><div class="sub">시행일 D-30/14/7, 급여 지급 D-5, 조치 기한 경과</div></div>
+  <form method="post" action="{{ url_for('auth.read_all') }}">{{ ui.csrf() }}<button class="btn btn-sm btn-outline-secondary">모두 읽음</button></form>
+</div>
+<div class="card">
+<table class="table mb-0">
+  <thead><tr><th>일시</th><th>유형</th><th>내용</th><th></th></tr></thead>
+  <tbody>
+  {% for n in rows %}
+  <tr class="{{ '' if n.is_read else 'fw-bold' }}">
+    <td class="text-nowrap">{{ n.created_at[:16] }}</td>
+    <td>{{ {'EFFECTIVE':'시행 임박','PAYDAY':'급여 임박','OVERDUE':'기한 경과'}.get(n.type, n.type) }}</td>
+    <td>{{ n.message }}</td>
+    <td><form method="post" action="{{ url_for('auth.read_notification', nid=n.id) }}" class="m-0">{{ ui.csrf() }}<button class="btn btn-sm btn-outline-primary">열기</button></form></td>
+  </tr>
+  {% else %}<tr><td colspan="4" class="text-center text-muted py-4">알림이 없습니다.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

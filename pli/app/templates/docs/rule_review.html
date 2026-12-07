@@ -1,0 +1,8 @@
+{% set title = "급여 규정 변경 검토안" %}{% include "docs/_head.html" %}
+<h2>1. 검토 배경</h2><p>{{ paragraph }}</p>
+<h2>2. 규정 변경 검토 항목</h2>
+<table><tr><th>대상 규정·항목</th><th>현행</th><th>개정 기준</th><th>검토 의견</th></tr>
+{% for i in need %}<tr><td>{{ i.affected_list|join(', ') or i.change_item.description }}</td><td>{{ i.current_value or '-' }}</td><td>{{ i.required_value or '-' }}</td><td>{{ i.rationale }}</td></tr>{% else %}<tr><td colspan="4">규정 변경 검토 대상 없음</td></tr>{% endfor %}</table>
+<h2>3. 현행 관련 규정</h2>
+<ul>{% for r in client.rules %}<li><b>{{ r.type_label }}</b>: {{ r.content_text }}</li>{% endfor %}</ul>
+<p style="font-size:11px;color:#777">{{ disclaimer }}</p>

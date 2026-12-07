@@ -1,0 +1,7 @@
+<h1>{{ title }}</h1>
+<table>
+  <tr><th>수신</th><td>{{ client.name }} 급여 담당자 귀하</td><th>발신</th><td>이트너스 Payroll 사업부</td></tr>
+  <tr><th>관련 법령</th><td colspan="3">{{ am.title }} ({{ am.stage_label }}{{ ', 확정 전' if not am.is_confirmed }}) · 시행 {{ am.effective_on or '-' }}</td></tr>
+  <tr><th>공식 출처</th><td colspan="3">{{ am.source_org }} · {{ am.source_url }}</td></tr>
+</table>
+{% if not am.is_confirmed %}<p><b>※ 본 내용은 입법예고·국회 심의 단계의 개정안으로 확정된 법령이 아닙니다. 확정 시 내용이 달라질 수 있습니다.</b></p>{% endif %}

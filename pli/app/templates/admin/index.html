@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}관리자{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>관리자</h1><div class="sub">사용자·권한, 고객사 배정, 기준표, AI 설정</div></div></div>
+<div class="notice-box teal mb-3">AI 분석 방식: <b>{{ 'Claude API' if provider == 'claude' else '오프라인 규칙 분석' }}</b> (모델 {{ config.AI_MODEL }}, effort {{ config.AI_EFFORT }}). 변경은 <code>.env</code>의 <code>PLI_AI_MODE</code>, <code>PLI_AI_MODEL</code>에서 합니다.</div>
+
+<div class="card mb-3"><div class="card-header">사용자</div>
+<table class="table mb-0"><thead><tr><th>사번</th><th>이름</th><th>이메일</th><th>역할</th><th>활성</th><th>새 비밀번호</th><th>잠금</th><th></th></tr></thead><tbody>
+{% for u in users + [None] %}{% set F = 'u' ~ (u.id if u else 'new') %}
+<tr {% if not u %}style="background:var(--et-orange-soft)"{% endif %}>
+  <td>{% if u %}{{ u.employee_no }}{% else %}<input form="{{ F }}" name="employee_no" class="form-control form-control-sm" placeholder="사번" required>{% endif %}</td>
+  <td><input form="{{ F }}" name="name" class="form-control form-control-sm" value="{{ u.name if u else '' }}"></td>
+  <td><input form="{{ F }}" name="email" class="form-control form-control-sm" value="{{ u.email if u and u.email else '' }}"></td>
+  <td><select form="{{ F }}" name="role" class="form-select form-select-sm">{% for r in ROLES %}<option value="{{ r }}" {{ 'selected' if u and u.role == r }}>{{ ROLE_LABELS[r] }}</option>{% endfor %}</select></td>
+  <td><input form="{{ F }}" type="checkbox" name="is_active" value="1" {{ 'checked' if not u or u.is_active_flag }}></td>
+  <td><input form="{{ F }}" type="password" name="password" class="form-control form-control-sm" placeholder="{{ '변경 시 입력' if u else '초기 비밀번호(8자+)' }}" autocomplete="new-password"></td>
+  <td>{% if u and u.locked_until %}<label class="small text-danger"><input form="{{ F }}" type="checkbox" name="unlock" value="1"> 해제</label>{% endif %}</td>
+  <td><form id="{{ F }}" method="post" action="{{ url_for('admin.save_user') }}" class="m-0">{{ ui.csrf() }}{% if u %}<input type="hidden" name="id" value="{{ u.id }}">{% endif %}<button class="btn btn-sm btn-primary">{{ '저장' if u else '추가' }}</button></form></td>
+</tr>{% endfor %}</tbody></table></div>
+
+<div class="card mb-3" id="assign"><div class="card-header">고객사 배정 <small class="text-muted fw-normal">컨설턴트는 배정된 고객사만 접근</small></div>
+<div class="p-3">
+  <form method="post" action="{{ url_for('admin.assignment') }}" class="d-flex gap-2 mb-3">{{ ui.csrf() }}
+    <select name="user_id" class="form-select form-select-sm">{% for u in users if u.role == 'CONSULTANT' %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select>
+    <select name="client_id" class="form-select form-select-sm">{% for c in clients %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+    <button class="btn btn-sm btn-primary text-nowrap">배정</button></form>
+  {% for a in assignments %}<form method="post" action="{{ url_for('admin.assignment') }}" class="d-inline-block me-2 mb-2">{{ ui.csrf() }}<input type="hidden" name="user_id" value="{{ a.user_id }}"><input type="hidden" name="client_id" value="{{ a.client_id }}">
+    <span class="badge-pill v-ok">{{ a.user.name }} · {{ a.client.name }} <button name="delete" value="1" class="btn btn-link btn-sm p-0 ms-1" style="font-size:11px">✕</button></span></form>{% endfor %}
+</div></div>
+
+<div class="card" id="rates"><div class="card-header">기준표 (계산 엔진 기준값) <small class="text-muted fw-normal">공식 출처 URL 필수</small></div>
+<table class="table mb-0"><thead><tr><th>키</th><th>값</th><th>시작일</th><th>종료일</th><th>출처</th><th>비고</th></tr></thead><tbody>
+{% for r in rates %}<tr><td>{{ r.key|keylabel }} <small class="text-muted">{{ r.key }}</small></td><td class="fw-bold">{{ r.value }}</td><td>{{ r.valid_from }}</td><td>{{ r.valid_to or '' }}</td><td><a href="{{ r.source_url }}" target="_blank" rel="noopener" class="small">링크</a></td><td class="small">{{ r.note or '' }}</td></tr>{% endfor %}
+<tr style="background:var(--et-orange-soft)"><td><select form="rf" name="key" class="form-select form-select-sm">{% for k, v in catalog.items() if v.kind != 'scope' %}<option value="{{ k }}">{{ v.label }}</option>{% endfor %}</select></td>
+  <td><input form="rf" name="value" class="form-control form-control-sm" required></td><td><input form="rf" type="date" name="valid_from" class="form-control form-control-sm" required></td>
+  <td><input form="rf" type="date" name="valid_to" class="form-control form-control-sm"></td><td><input form="rf" name="source_url" class="form-control form-control-sm" placeholder="https://" required></td>
+  <td class="d-flex gap-1"><input form="rf" name="note" class="form-control form-control-sm"><form id="rf" method="post" action="{{ url_for('admin.save_rate') }}" class="m-0">{{ ui.csrf() }}<button class="btn btn-sm btn-primary">추가</button></form></td></tr>
+</tbody></table></div>
+{% endblock %}

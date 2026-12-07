@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ code }}{% endblock %}
+{% block content %}
+<div class="card p-5 text-center">
+  <div style="font-size:56px;font-weight:900;color:var(--et-orange)">{{ code }}</div>
+  <p class="mt-2">{{ msg }}</p>
+  <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary mt-2 align-self-center">대시보드로</a>
+</div>
+{% endblock %}

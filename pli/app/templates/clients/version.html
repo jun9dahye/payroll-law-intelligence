@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ c.name }} v{{ v.version_no }}{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>{{ c.name }} · 프로필 v{{ v.version_no }}</h1><div class="sub">{{ v.change_reason }} · {{ v.created_at }}</div></div>
+<a href="{{ url_for('clients.detail', cid=c.id, tab='versions') }}" class="btn btn-sm btn-light">목록</a></div>
+<div class="card p-3"><pre class="small mb-0" style="white-space:pre-wrap">{{ snap }}</pre></div>
+{% endblock %}

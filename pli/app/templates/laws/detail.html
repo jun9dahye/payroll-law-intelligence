@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ am.title }}{% endblock %}
+{% block content %}
+{% set editor = current_user.role in ('ADMIN','CONSULTANT','REVIEWER') %}
+<div class="page-title">
+  <div><h1>{{ am.title }}</h1>
+    <div class="sub">{{ ui.stage(am) }} · 공포 {{ am.promulgated_on or '-' }} · <b>시행 {{ am.effective_on or '-' }}</b> · 출처 <a href="{{ am.source_url }}" target="_blank" rel="noopener">{{ am.source_org }} ↗</a></div></div>
+  {% if editor %}<div class="d-flex gap-2">
+    <a href="{{ url_for('laws.edit', aid=am.id) }}" class="btn btn-sm btn-outline-secondary">수정</a>
+    <form method="post" action="{{ url_for('laws.analyze', aid=am.id) }}" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').innerText='분석 중…'">{{ ui.csrf() }}
+      <button class="btn btn-sm btn-primary">AI 분석 실행 <small>({{ 'Claude' if provider == 'claude' else '오프라인 규칙' }})</small></button></form>
+  </div>{% endif %}
+</div>
+{% if not am.is_confirmed %}<div class="notice-box warn mb-3"><b>확정되지 않은 법령입니다({{ am.stage_label }}).</b> 영향 분석 결과는 '예정'으로 표시되고, ERP 변경 요청서는 만들 수 없습니다.</div>{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card p-3 mb-3"><h6>AI 요약</h6>
+      <p class="mb-2">{{ am.ai_summary or '아직 분석하지 않았습니다.' }}</p>
+      {% for d in am.domain_list %}<span class="badge-pill v-ok me-1">{{ domains.get(d, d) }}</span>{% endfor %}
+    </div>
+    <div class="card p-3"><h6>개정 정보</h6>
+      <dl class="row small mb-0">
+        <dt class="col-4">개정 사유</dt><dd class="col-8">{{ am.reason or '-' }}</dd>
+        <dt class="col-4">적용 대상</dt><dd class="col-8">{{ am.target_scope or '-' }}</dd>
+        <dt class="col-4">예외</dt><dd class="col-8">{{ am.exceptions or '-' }}</dd>
+        <dt class="col-4">경과조치</dt><dd class="col-8">{{ am.transitional or '-' }}</dd>
+        <dt class="col-4">수집 방식</dt><dd class="col-8">{{ '자동(Open API)' if am.collect_method == 'API' else '수동 등록' }}</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card p-3">
+      <h6>신구 조문 대비 <small class="text-muted fw-normal">추가 = <ins style="background:#FFE4D3;text-decoration:none;color:#B4440F">주황</ins> · 삭제 = <del>취소선</del></small></h6>
+      {% for a in am.articles %}
+      <div class="fw-bold mt-2 mb-1" style="color:var(--et-teal)">{{ a.article_ref }}</div>
+      <div class="row g-2"><div class="col-6"><div class="small text-muted">개정 전</div><div class="diff">{{ diffs[a.id][0]|safe or '(신설)' }}</div></div>
+        <div class="col-6"><div class="small text-muted">개정 후</div><div class="diff">{{ diffs[a.id][1]|safe or '(삭제)' }}</div></div></div>
+      {% else %}<p class="text-muted">조문이 없습니다. '수정'에서 개정 전·후 조문을 입력하세요.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card mt-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>변경 항목 (Payroll 영향 단위) — 검토자 승인 후 '확정'</span>
+    {% if am.change_items %}<a href="{{ url_for('impact.index') }}" class="btn btn-sm btn-outline-primary">영향 분석으로 →</a>{% endif %}
+  </div>
+  <div class="table-responsive">
+  <table class="table mb-0">
+    <thead><tr><th>표준 키</th><th>변경 내용</th><th>전 → 후</th><th>항목 시행일</th><th>근거 조항 · 인용</th><th>확신도</th><th>상태</th><th></th></tr></thead>
+    <tbody>
+    {% for it in am.change_items %}
+    <tr>
+      <td><b>{{ it.target_key|keylabel if it.target_key else '(표준 키 없음)' }}</b><div class="small text-muted">{{ it.target_key or '' }}</div></td>
+      <td>{{ it.description }}{% if it.needs_expert %}<div><span class="badge-pill v-exp">전문가 검토</span> <small class="text-muted">{{ it.expert_reason }}</small></div>{% endif %}
+        {% if it.conditions.size_bands %}<div class="small">대상 규모: {{ it.conditions.size_bands|join(', ') }}</div>{% endif %}</td>
+      <td class="text-nowrap">{{ it.value_before or '-' }} → <b>{{ it.value_after or '-' }}</b> {{ it.unit or '' }}</td>
+      <td class="text-nowrap">{{ it.effective_on or '-' }}</td>
+      <td style="max-width:320px"><div class="small fw-bold">{{ it.article.article_ref }}</div><div class="cite">{{ it.citation_quote }}</div></td>
+      <td>{{ '%.2f'|format(it.confidence) if it.confidence is not none else '-' }}</td>
+      <td>{{ ui.item_status(it.status) }}{% if it.approver %}<div class="small text-muted">{{ it.approver.name }} {{ it.approved_at[:10] }}</div>{% endif %}
+        {% if it.review_comment %}<div class="small text-muted">“{{ it.review_comment }}”</div>{% endif %}</td>
+      <td class="text-nowrap">
+        {% if editor %}<button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#edit{{ it.id }}">수정</button>{% endif %}
+        {% if current_user.role in ('REVIEWER','ADMIN') and it.status == 'DRAFT' %}<button class="btn btn-sm btn-primary" data-bs-toggle="collapse" data-bs-target="#rev{{ it.id }}">검토</button>{% endif %}
+      </td>
+    </tr>
+    {% if current_user.role in ('REVIEWER','ADMIN') and it.status == 'DRAFT' %}
+    <tr class="collapse" id="rev{{ it.id }}"><td colspan="8" style="background:var(--et-orange-soft)">
+      <form method="post" action="{{ url_for('laws.review_item', iid=it.id) }}" class="d-flex gap-2 align-items-center">{{ ui.csrf() }}
+        <input name="comment" class="form-control form-control-sm" placeholder="검토 의견 (필수) — 원문 대조 결과 등" required>
+        <button name="decision" value="approve" class="btn btn-sm btn-primary text-nowrap">승인(확정)</button>
+        <button name="decision" value="reject" class="btn btn-sm btn-outline-secondary text-nowrap">반려</button>
+      </form></td></tr>
+    {% endif %}
+    {% if editor %}
+    <tr class="collapse" id="edit{{ it.id }}"><td colspan="8" style="background:#FBFBFB">
+      <form method="post" action="{{ url_for('laws.edit_item', iid=it.id) }}" class="row g-2">{{ ui.csrf() }}
+        <div class="col-md-3"><label class="small">표준 키</label><select name="target_key" class="form-select form-select-sm"><option value="">(없음)</option>
+          {% for k, v in catalog.items() %}<option value="{{ k }}" {{ 'selected' if it.target_key == k }}>{{ v.label }} ({{ k }})</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="small">설명</label><input name="description" class="form-control form-control-sm" value="{{ it.description }}"></div>
+        <div class="col-md-1"><label class="small">개정 전</label><input name="value_before" class="form-control form-control-sm" value="{{ it.value_before or '' }}"></div>
+        <div class="col-md-1"><label class="small">개정 후</label><input name="value_after" class="form-control form-control-sm" value="{{ it.value_after or '' }}"></div>
+        <div class="col-md-2"><label class="small">항목 시행일</label><input type="date" name="effective_on" class="form-control form-control-sm" value="{{ it.effective_on or '' }}"></div>
+        <div class="col-md-2"><label class="small">업무 영역</label><select name="domain" class="form-select form-select-sm">{% for k, v in domains.items() %}<option value="{{ k }}" {{ 'selected' if it.domain == k }}>{{ v }}</option>{% endfor %}</select></div>
+        <div class="col-md-12"><label class="small">근거 인용문 (조문 원문 그대로)</label><textarea name="citation_quote" class="form-control form-control-sm" rows="2">{{ it.citation_quote }}</textarea></div>
+        <div class="col-md-5"><label class="small">대상 규모(없으면 전체)</label><div>{% for b in M.SIZE_BANDS %}<label class="me-2 small"><input type="checkbox" name="size_bands" value="{{ b }}" {{ 'checked' if b in (it.conditions.size_bands or []) }}> {{ b }}</label>{% endfor %}</div></div>
+        <div class="col-md-2"><label class="small d-block">전문가 검토</label><input type="checkbox" name="needs_expert" value="1" {{ 'checked' if it.needs_expert }}></div>
+        <div class="col-md-4"><label class="small">검토 사유</label><input name="expert_reason" class="form-control form-control-sm" value="{{ it.expert_reason or '' }}"></div>
+        <div class="col-md-1 d-flex align-items-end"><button class="btn btn-sm btn-primary w-100">저장</button></div>
+      </form></td></tr>
+    {% endif %}
+    {% else %}<tr><td colspan="8" class="text-center text-muted py-4">'AI 분석 실행'으로 변경 항목을 추출하거나 아래에서 직접 추가하세요.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if editor and am.articles %}
+  <details class="p-3"><summary class="small fw-bold" style="color:var(--et-teal);cursor:pointer">+ 변경 항목 직접 추가</summary>
+    <form method="post" action="{{ url_for('laws.add_item', aid=am.id) }}" class="row g-2 mt-1">{{ ui.csrf() }}
+      <div class="col-md-2"><select name="article_id" class="form-select form-select-sm">{% for a in am.articles %}<option value="{{ a.id }}">{{ a.article_ref }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><select name="target_key" class="form-select form-select-sm"><option value="">(표준 키 없음 — 전문가 검토)</option>{% for k, v in catalog.items() %}<option value="{{ k }}">{{ v.label }}</option>{% endfor %}</select></div>
+      <div class="col-md-3"><input name="description" class="form-control form-control-sm" placeholder="설명"></div>
+      <div class="col-md-1"><input name="value_before" class="form-control form-control-sm" placeholder="전"></div>
+      <div class="col-md-1"><input name="value_after" class="form-control form-control-sm" placeholder="후"></div>
+      <div class="col-md-2"><input type="date" name="effective_on" class="form-control form-control-sm" value="{{ am.effective_on or '' }}"></div>
+      <div class="col-md-10"><input name="citation_quote" class="form-control form-control-sm" placeholder="근거 인용문 (조문 원문 그대로)" required></div>
+      <div class="col-md-2"><button class="btn btn-sm btn-primary w-100">추가</button></div>
+    </form></details>
+  {% endif %}
+</div>
+{% endblock %}

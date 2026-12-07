@@ -1,0 +1,5 @@
+<div class="row g-2 mb-3 border-bottom pb-3">
+  <div class="col-md-2"><label class="form-label small">조문 ref</label><input name="article_ref" class="form-control form-control-sm" value="{{ a.article_ref if a else '' }}" placeholder="제12조 제3호"></div>
+  <div class="col-md-5"><label class="form-label small">개정 전</label><textarea name="text_before" class="form-control form-control-sm" rows="4" placeholder="(신설이면 비움)">{{ a.text_before if a else '' }}</textarea></div>
+  <div class="col-md-5"><label class="form-label small">개정 후</label><textarea name="text_after" class="form-control form-control-sm" rows="4">{{ a.text_after if a else '' }}</textarea></div>
+</div>

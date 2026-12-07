@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}영향 분석 #{{ r.id }}{% endblock %}
+{% block content %}
+{% set it = r.change_item %}{% set am = it.amendment %}
+<div class="page-title"><div><h1>{{ r.client.name }} · {{ it.description }}</h1>
+  <div class="sub">{{ ui.verdict(r.verdict) }} {{ ui.pri(r.priority) }} {% if r.is_tentative %}<span class="badge-pill tentative">예정(미확정)</span>{% endif %} · 프로필 v{{ r.profile_version }} · 판정 방식 {{ '규칙' if r.match_method == 'RULE' else 'AI 보조' }}</div></div>
+  <div class="d-flex gap-2">
+    {% if act %}<a href="{{ url_for('actions.detail', aid=act.id) }}" class="btn btn-sm btn-primary">조치 건 ({{ act.status_label }})</a>{% endif %}
+    <a href="{{ url_for('simulation.index', client=r.client_id, item=it.id) }}" class="btn btn-sm btn-outline-primary">시뮬레이션</a></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card p-4">
+    <table class="table table-soft mb-0">
+      <tr><th style="width:170px">관련 법령</th><td>{{ am.title }} {{ ui.stage(am) }} <a href="{{ am.source_url }}" target="_blank" rel="noopener">원문 ↗</a></td></tr>
+      <tr><th>근거 조항</th><td>{% for a in arts %}<b>{{ a.article_ref }}</b>{% endfor %}<div class="cite mt-1">{{ it.citation_quote }}</div></td></tr>
+      <tr><th>현재 설정·규정</th><td>{{ r.current_value or '-' }}</td></tr>
+      <tr><th>개정 후 기준</th><td class="fw-bold">{{ r.required_value or '-' }}</td></tr>
+      <tr><th>영향 급여 항목</th><td>{{ r.affected_list|join(', ') or '-' }}</td></tr>
+      <tr><th>권장 ERP 설정/방향</th><td>{{ r.recommended_setting or '-' }}</td></tr>
+      <tr><th>적용 예정일</th><td>항목 시행일 {{ it.effective_on }} → 첫 반영 귀속월 <b>{{ r.first_pay_month }}</b> (지급일 {{ r.first_pay_date }})</td></tr>
+      <tr><th>필요 조치</th><td>{{ r.action_summary or '-' }}</td></tr>
+      <tr><th>판단 근거</th><td>{{ r.rationale }}</td></tr>
+      <tr><th>전문가 검토</th><td>{{ '필요' if r.needs_expert else '불필요' }}{% if it.expert_reason %} — {{ it.expert_reason }}{% endif %}</td></tr>
+    </table></div></div>
+  <div class="col-lg-5"><div class="card p-3"><h6>판정 이력 (고객사 프로필 버전별)</h6>
+    <table class="table table-soft mb-0"><thead><tr><th>버전</th><th>판정</th><th>현재값</th><th>분석일</th></tr></thead><tbody>
+    {% for h in history %}<tr><td>v{{ h.profile_version }}</td><td>{{ ui.verdict(h.verdict) }}</td><td>{{ h.current_value or '-' }}</td><td>{{ h.updated_at[:10] }}</td></tr>{% endfor %}
+    </tbody></table></div></div>
+</div>
+{% endblock %}

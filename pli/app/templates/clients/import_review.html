@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}업로드 확인{% endblock %}
+{% block content %}
+{% set d = job.draft %}
+<div class="page-title"><div><h1>업로드 추출 확인 · {{ c.name }}</h1><div class="sub">{{ job.filename }} ({{ job.kind }}) · 확인한 항목만 체크해 반영하세요. 반영하면 새 프로필 버전이 만들어집니다.</div></div></div>
+{% if job.kind == 'PDF' %}
+<div class="row g-3 mb-3"><div class="col-lg-6"><div class="card p-3"><h6>마스킹된 원문 <span class="badge-pill v-exp">개인정보 {{ job.mask_count }}건 가림</span> <small class="text-muted">추출: {{ 'Claude' if d.provider == 'claude' else '오프라인 규칙' }}</small></h6>
+  <pre class="small mb-0" style="max-height:420px;overflow:auto;white-space:pre-wrap">{{ job.masked_text }}</pre></div></div>
+<div class="col-lg-6">{% endif %}
+<form method="post" class="card p-3">{{ ui.csrf() }}
+  <h6>급여 항목</h6>
+  <table class="table table-soft"><thead><tr><th></th><th>항목</th><th>구분</th><th>금액</th><th>비과세</th><th>통상임금</th><th>근거/오류</th></tr></thead><tbody>
+  {% for p in d.pay_items %}<tr><td><input type="checkbox" name="pay" value="{{ loop.index0 }}" {{ 'disabled' if p.errors else 'checked' }}></td>
+    <td>{{ p.name }}</td><td>{{ p.category }}</td><td>{{ p.amount|won }}</td><td>{{ M.NONTAX_CODES.get(p.nontax_code or '', p.nontax_code) }}</td><td>{{ 'Y' if p.in_ordinary_wage else 'N' }}</td>
+    <td class="small">{% if p.errors %}<span class="text-danger">{{ p.errors|join(', ') }}</span>{% else %}{{ p.evidence or ('행 ' ~ p._row if p._row) }}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="text-muted">추출된 항목 없음</td></tr>{% endfor %}</tbody></table>
+  <h6>설정값</h6>
+  <table class="table table-soft"><thead><tr><th></th><th>키</th><th>값</th><th>근거/오류</th></tr></thead><tbody>
+  {% for s in d.settings %}<tr><td><input type="checkbox" name="set" value="{{ loop.index0 }}" {{ 'disabled' if s.errors else 'checked' }}></td>
+    <td>{{ catalog.get(s.setting_key, {}).get('label', s.setting_key) }} <code>{{ s.setting_key }}</code></td><td>{{ s.setting_value }}</td>
+    <td class="small">{% if s.errors %}<span class="text-danger">{{ s.errors|join(', ') }}</span>{% else %}{{ s.evidence or '' }}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="4" class="text-muted">추출된 설정 없음</td></tr>{% endfor %}</tbody></table>
+  {% if job.status == 'DRAFT' %}<div class="d-flex gap-2"><button class="btn btn-primary">확인한 항목 반영</button><button name="discard" value="1" class="btn btn-light">폐기</button></div>
+  {% else %}<div class="text-muted">이미 처리된 업로드입니다({{ job.status }}).</div>{% endif %}
+</form>
+{% if job.kind == 'PDF' %}</div></div>{% endif %}
+{% endblock %}

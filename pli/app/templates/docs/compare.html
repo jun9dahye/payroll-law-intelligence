@@ -1,0 +1,8 @@
+{% set title = "개정 전후 비교표" %}{% include "docs/_head.html" %}
+<h2>조문 대비</h2>
+<table><tr><th>조문</th><th>개정 전</th><th>개정 후</th></tr>
+{% for a in am.articles %}<tr><td>{{ a.article_ref }}</td><td>{{ a.text_before or '(신설)' }}</td><td>{{ a.text_after or '(삭제)' }}</td></tr>{% endfor %}</table>
+<h2>설정값 대비 ({{ client.name }})</h2>
+<table><tr><th>항목</th><th>개정 전</th><th>개정 후</th><th>귀사 현재값</th><th>판정</th></tr>
+{% for i in impacts %}<tr><td>{{ i.change_item.description }}</td><td>{{ i.change_item.value_before or '-' }}</td><td>{{ i.change_item.value_after or '-' }}</td><td>{{ i.current_value or '-' }}</td><td>{{ i.verdict_label }}</td></tr>{% endfor %}</table>
+<p style="font-size:11px;color:#777">{{ disclaimer }}</p>

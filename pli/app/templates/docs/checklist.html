@@ -1,0 +1,9 @@
+{% set title = "Payroll 담당자 업무 체크리스트" %}{% include "docs/_head.html" %}
+<table><tr><th>□</th><th>단계</th><th>확인 내용</th><th>기한</th></tr>
+<tr><td>□</td><td>법령 확인</td><td>{{ am.title }} 원문·시행일({{ am.effective_on }})·경과조치 확인</td><td></td></tr>
+{% for i in need %}<tr><td>□</td><td>{{ i.verdict_label }}</td><td>{{ i.change_item.description }} — {{ i.action_summary or i.recommended_setting }}</td><td>{{ i.first_pay_date or '' }} 지급 전</td></tr>{% endfor %}
+<tr><td>□</td><td>ERP 반영</td><td>변경 요청서 항목 ERP 설정 반영 및 캡처 첨부</td><td></td></tr>
+<tr><td>□</td><td>검증</td><td>대표 케이스 테스트 급여 계산 결과 대조(시뮬레이션 결과와 비교)</td><td></td></tr>
+<tr><td>□</td><td>안내</td><td>고객사 안내문 발송 및 회신 확인</td><td></td></tr>
+<tr><td>□</td><td>종결</td><td>대응 현황 관리에서 검수 완료 처리(검토자)</td><td></td></tr></table>
+<p style="font-size:11px;color:#777">{{ disclaimer }}</p>

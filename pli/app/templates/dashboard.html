@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}대시보드{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>메인 대시보드</h1><div class="sub">{{ today }} 기준 · 법령 개정과 고객사별 대응 현황</div></div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('laws.new') }}" class="btn btn-outline-primary btn-sm">+ 개정 법령 등록</a>
+    <a href="{{ url_for('impact.index') }}" class="btn btn-primary btn-sm">영향 분석 실행</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col"><div class="card kpi p-3"><div class="lbl">신규 개정 (7일·미분석)</div><div class="num">{{ s.new_count }}</div></div></div>
+  <div class="col"><div class="card kpi teal p-3"><div class="lbl">시행 예정 30 / 60 / 90일</div><div class="num">{{ s.upcoming[30]|length }} <small class="text-muted fs-6">/ {{ s.upcoming[60]|length }} / {{ s.upcoming[90]|length }}</small></div></div></div>
+  <div class="col"><div class="card kpi p-3"><div class="lbl">영향받는 고객사</div><div class="num">{{ s.affected_clients }}</div></div></div>
+  <div class="col"><div class="card kpi p-3"><div class="lbl">변경 필요 (미완료)</div><div class="num">{{ s.change_required }}</div></div></div>
+  <div class="col"><div class="card kpi red p-3"><div class="lbl">조치 기한 경과</div><div class="num" style="color:var(--et-red)">{{ s.overdue|length }}</div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between"><span>미조치 우선 처리 Top 10</span><a href="{{ url_for('actions.index') }}" class="small">전체 보기</a></div>
+      <table class="table mb-0">
+        <thead><tr><th>우선</th><th>고객사</th><th>변경 항목</th><th>판정</th><th>상태</th><th>기한</th></tr></thead>
+        <tbody>
+        {% for a in s.top_open %}
+        <tr>
+          <td>{{ ui.pri(a.impact.priority) }}</td>
+          <td>{{ a.client.name }}</td>
+          <td><a href="{{ url_for('actions.detail', aid=a.id) }}">{{ a.impact.change_item.description }}</a>
+            {% if a.impact.is_tentative %}<span class="badge-pill tentative">예정</span>{% endif %}</td>
+          <td>{{ ui.verdict(a.impact.verdict) }}</td>
+          <td>{{ ui.status(a.status) }}</td>
+          <td class="text-nowrap {{ 'text-danger fw-bold' if a.due_on and a.due_on < today }}">{{ a.due_on or '-' }}</td>
+        </tr>
+        {% else %}<tr><td colspan="6" class="text-center text-muted py-4">미조치 항목이 없습니다.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-header">시행일 타임라인</div>
+      <table class="table mb-0">
+        <thead><tr><th>시행일</th><th>D-day</th><th>법령</th><th>상태</th></tr></thead>
+        <tbody>
+        {% for am in s.timeline %}
+        <tr><td class="text-nowrap">{{ am.effective_on }}</td>
+          <td class="text-nowrap">{% if am.effective_on >= today %}<b style="color:var(--et-orange)">예정</b>{% else %}<span class="text-muted">시행됨</span>{% endif %}</td>
+          <td><a href="{{ url_for('laws.detail', aid=am.id) }}">{{ am.title }}</a></td>
+          <td>{{ ui.stage(am) }}</td></tr>
+        {% else %}<tr><td colspan="4" class="text-muted text-center py-4">등록된 법령이 없습니다.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header">담당자별 진행 현황</div>
+      <div class="p-3"><canvas id="byUser" height="210"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-header">고객사별 반영 완료율 <small class="text-muted fw-normal">(검수 완료 ÷ 대응 필요 건)</small></div>
+      <table class="table mb-0">
+        <thead><tr><th>고객사</th><th>완료/대상</th><th style="width:45%">완료율</th></tr></thead>
+        <tbody>
+        {% for name, done, total, pct in s.by_client %}
+        <tr><td>{{ name }}</td><td>{{ done }} / {{ total }}</td>
+          <td><div class="progress" style="height:8px"><div class="progress-bar" style="width:{{ pct }}%;background:{{ 'var(--et-teal)' if pct == 100 else 'var(--et-orange)' }}"></div></div><small>{{ pct }}%</small></td></tr>
+        {% else %}<tr><td colspan="3" class="text-muted text-center py-4">영향 분석 결과가 없습니다.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const byUser = {{ s.by_user|tojson }};
+const statuses = {{ M.ACTION_STATUSES|tojson }};
+const colors = {UNREVIEWED:'#A7A9AC', IN_REVIEW:'#FFE100', CHANGE_REQUESTED:'#F68A55', APPLIED:'#268096', VERIFIED:'#F26F30'};
+const users = Object.keys(byUser);
+if (window.Chart && users.length) {
+  new Chart(document.getElementById('byUser'), {
+    type: 'bar',
+    data: { labels: users, datasets: Object.keys(statuses).map(k => ({ label: statuses[k], data: users.map(u => byUser[u][k] || 0), backgroundColor: colors[k] })) },
+    options: { indexAxis: 'y', plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+               scales: { x: { stacked: true, ticks: { precision: 0 } }, y: { stacked: true } } }
+  });
+}
+</script>
+{% endblock %}
