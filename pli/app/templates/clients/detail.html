@@ -2,10 +2,15 @@
 {% import "_macros.html" as ui with context %}
 {% block title %}{{ c.name }}{% endblock %}
 {% block content %}
-<div class="page-title"><div><h1>{{ c.name }}</h1><div class="sub">{{ c.code }} · {{ c.size_band }} {{ c.headcount }}명 · {{ c.industry }} · 급여 {{ c.pay_period_rule }} {{ c.pay_day }}일 · ERP {{ c.erp_product or '-' }} · 프로필 v{{ c.version_no }}</div></div>
-  {% if can_edit %}<a href="{{ url_for('clients.edit', cid=c.id) }}" class="btn btn-sm btn-outline-secondary">기본정보 수정</a>{% endif %}</div>
+<div class="page-title"><div><h1>{{ c.name }}</h1><div class="sub">{{ c.code }} · {{ c.size_band }} {{ c.headcount }}명 · {{ c.industry }} · 급여 {{ c.pay_period_rule }} {{ c.pay_day }}일{% if c.close_day %} (마감 {{ c.close_day }}일){% endif %} · ERP {{ c.erp_product or '-' }} · 프로필 v{{ c.version_no }}
+    {% if stale_count %}<a href="{{ url_for('impact.index', stale=1, client=c.id) }}" class="badge-pill stale text-decoration-none">재검토 필요 {{ stale_count }}건</a>{% endif %}</div></div>
+  <div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('clients.favorite', cid=c.id) }}">{{ ui.csrf() }}<button class="btn btn-sm btn-outline-secondary" title="즐겨찾기">{{ '★' if fav else '☆' }}</button></form>
+    <a href="{{ url_for('simulation.index', client=c.id) }}" class="btn btn-sm btn-outline-primary">시뮬레이션</a>
+    <a href="{{ url_for('comms.index', client=c.id) }}" class="btn btn-sm btn-outline-secondary">커뮤니케이션</a>
+    {% if can_edit %}<a href="{{ url_for('clients.edit', cid=c.id) }}" class="btn btn-sm btn-outline-secondary">기본정보·프로필 수정</a>{% endif %}</div></div>
 <ul class="nav nav-tabs mb-3">
-  {% for k, v in [('info','기본정보'),('pay','급여 항목'),('rules','규정'),('erp','ERP 설정값'),('cases','대표 케이스'),('import','업로드'),('versions','버전 이력')] %}
+  {% for k, v in [('info','기본정보·프로필'),('pay','급여 항목'),('rules','규정'),('erp','ERP 설정값'),('cases','대표 케이스'),('roster','가명 명부'),('import','업로드'),('versions','버전 이력')] %}
   <li class="nav-item"><a class="nav-link {{ 'active' if tab == k }}" href="{{ url_for('clients.detail', cid=c.id, tab=k) }}">{{ v }}</a></li>{% endfor %}
 </ul>
 
@@ -15,12 +20,18 @@
   <dt class="col-sm-2">ERP</dt><dd class="col-sm-10">{{ c.erp_product or '-' }} {{ c.erp_version or '' }}</dd>
   <dt class="col-sm-2">담당자</dt><dd class="col-sm-10">{{ c.assignments|map(attribute='user.name')|join(', ') or '-' }}</dd>
   <dt class="col-sm-2">특이사항</dt><dd class="col-sm-10">{{ c.notes or '-' }}</dd>
+  <dt class="col-sm-2">급여 마감일</dt><dd class="col-sm-10">{{ (c.close_day ~ '일') if c.close_day else '미등록(마감 알림 없음)' }}</dd>
+  {% for k, label, kind in PROFILE_FIELDS %}{% set v = c.profile.get(k) %}
+  <dt class="col-sm-2">{{ label.split('(')[0] }}</dt><dd class="col-sm-10">{% if kind == 'bool' %}{{ '예' if v else ('아니오' if v is not none else '미등록') }}{% elif kind == 'list' %}{{ (v or [])|join(', ') or '미등록' }}{% else %}{{ v or '미등록' }}{% endif %}</dd>
+  {% endfor %}
+  <dt class="col-sm-2">인원 기준</dt><dd class="col-sm-10">{% if roster %}<span class="badge-pill v-ok">실제 가명 명부 {{ roster|length }}명</span>{% else %}<span class="badge-pill v-exp">대표 케이스 기반 추정</span> 명부가 없으면 영향 인원은 '추정'으로 표시됩니다.{% endif %}</dd>
 </dl></div>
+{% if scenarios %}<div class="card p-3 mt-3"><h6>저장된 시뮬레이션 시나리오</h6><ul class="mb-0">{% for s in scenarios %}<li><a href="{{ url_for('simulation.scenario', sid=s.id) }}">{{ s.name }}</a> · {{ s.year }}년 · 연간 {{ s.annual_delta|signed }}원 · {{ '실제 명부' if s.basis == 'ACTUAL' else '추정' }}</li>{% endfor %}</ul></div>{% endif %}
 
 {% elif tab == 'pay' %}
 <div class="card">
 <table class="table mb-0">
-  <thead><tr><th>코드</th><th>항목명</th><th>구분</th><th>월 지급액</th><th>과세</th><th>비과세 유형</th><th>통상임금</th><th>지급 조건</th><th>계산식</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
+  <thead><tr><th>코드</th><th>항목명</th><th>구분</th><th>월 지급액</th><th>과세</th><th>비과세 유형</th><th>통상임금</th><th>최저임금 산입</th><th>지급 조건</th><th>계산식</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for p in c.pay_items %}{% set F = 'pi' ~ p.id %}
   <tr>
@@ -31,6 +42,7 @@
     <td><input form="{{ F }}" type="checkbox" name="is_taxable" value="1" {{ 'checked' if p.is_taxable }}></td>
     <td><select form="{{ F }}" name="nontax_code" class="form-select form-select-sm">{% for k, v in NONTAX_CODES.items() %}<option value="{{ k }}" {{ 'selected' if p.nontax_code == k }}>{{ v }}</option>{% endfor %}</select></td>
     <td><input form="{{ F }}" type="checkbox" name="in_ordinary_wage" value="1" {{ 'checked' if p.in_ordinary_wage }}></td>
+    <td><input form="{{ F }}" type="checkbox" name="in_min_wage" value="1" {{ 'checked' if p.in_min_wage }}></td>
     <td><input form="{{ F }}" name="pay_condition" class="form-control form-control-sm" value="{{ p.pay_condition or '' }}"></td>
     <td><input form="{{ F }}" name="formula" class="form-control form-control-sm" value="{{ p.formula or '' }}"></td>
     {% if can_edit %}<td class="text-nowrap"><form id="{{ F }}" method="post" action="{{ url_for('clients.save_pay_item', cid=c.id) }}" class="d-inline">{{ ui.csrf() }}<input type="hidden" name="id" value="{{ p.id }}"><button class="btn btn-sm btn-primary">저장</button> <button name="delete" value="1" class="btn btn-sm btn-light" onclick="return confirm('삭제할까요?')">삭제</button></form></td>{% endif %}
@@ -45,6 +57,7 @@
     <td><input form="{{ F }}" type="checkbox" name="is_taxable" value="1" checked></td>
     <td><select form="{{ F }}" name="nontax_code" class="form-select form-select-sm">{% for k, v in NONTAX_CODES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></td>
     <td><input form="{{ F }}" type="checkbox" name="in_ordinary_wage" value="1" checked></td>
+    <td><input form="{{ F }}" type="checkbox" name="in_min_wage" value="1" checked></td>
     <td><input form="{{ F }}" name="pay_condition" class="form-control form-control-sm"></td><td><input form="{{ F }}" name="formula" class="form-control form-control-sm"></td>
     <td><form id="pinew" method="post" action="{{ url_for('clients.save_pay_item', cid=c.id) }}">{{ ui.csrf() }}<button class="btn btn-sm btn-primary">추가</button></form></td></tr>
   {% endif %}
@@ -107,12 +120,23 @@
   </div></form>
 {% endfor %}
 
+{% elif tab == 'roster' %}
+<div class="notice-box teal mb-3">시뮬레이션·영향 인원 산정용 <b>가명 명부</b>입니다. 실명·주민번호·계좌·연락처는 넣지 마세요(해당 열은 읽지 않습니다).
+  업로드하면 기존 명부를 교체하고 프로필 버전이 올라갑니다. <a href="{{ url_for('clients.roster_template') }}">명부 템플릿 내려받기</a></div>
+{% if can_edit %}<div class="d-flex gap-2 mb-3"><form method="post" enctype="multipart/form-data" action="{{ url_for('clients.upload_roster', cid=c.id) }}" class="d-flex gap-2" data-loading="명부 검증 중…">{{ ui.csrf() }}
+  <input type="file" name="file" accept=".xlsx" class="form-control form-control-sm" required><button class="btn btn-sm btn-primary text-nowrap">명부 업로드</button></form>
+  {% if roster %}<form method="post" action="{{ url_for('clients.clear_roster', cid=c.id) }}" data-confirm="명부 전체를 삭제할까요? 이후 계산은 추정 기준이 됩니다.">{{ ui.csrf() }}<button class="btn btn-sm btn-outline-secondary">명부 삭제</button></form>{% endif %}</div>{% endif %}
+<div class="card"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>가명코드</th><th>직급</th><th>고용형태</th><th>급여형태</th><th>사업장</th><th class="text-end">기본급</th><th>수당</th><th>소정</th><th>연장/야간/휴일(h)</th><th>가족</th></tr></thead><tbody>
+{% for e in roster %}<tr><td>{{ e.emp_code }}{% if e.is_demo %} <span class="badge-pill mock">데모</span>{% endif %}</td><td>{{ e.grade or '-' }}</td><td>{{ e.employment_type }}</td><td>{{ e.pay_type }}</td><td>{{ e.site or '-' }}</td><td class="text-end">{{ e.base|won }}</td>
+  <td class="small">{% for a in e.pay.allowances %}{{ a.name }} {{ a.amount|won }}{{ ' (비과세)' if a.nontax_code }}{{ '' if loop.last else ', ' }}{% endfor %}</td><td>{{ e.monthly_hours }}</td><td>{{ e.overtime_hours }}/{{ e.night_hours }}/{{ e.holiday_hours }}</td><td>{{ e.dependents }}</td></tr>
+{% else %}<tr><td colspan="10">{{ ui.empty('명부가 없습니다. 영향 인원·시뮬레이션은 대표 케이스 기반 추정으로 계산됩니다.') }}</td></tr>{% endfor %}</tbody></table></div></div>
+
 {% elif tab == 'import' %}
 <div class="card p-4">
-  <h6>Excel / PDF 업로드</h6>
-  <p class="small text-muted">Excel은 <a href="{{ url_for('clients.template') }}">표준 템플릿</a>을 사용하세요. PDF(급여 규정·취업규칙)는 개인정보를 가린 뒤 AI가 항목을 추출하며, 담당자가 확인한 항목만 반영됩니다.</p>
+  <h6>Excel / PDF / Word / 이미지 업로드</h6>
+  <p class="small text-muted">Excel은 <a href="{{ url_for('clients.template') }}">표준 템플릿</a>을 사용하세요. PDF·Word(급여 규정·취업규칙)는 개인정보를 가린 뒤 항목을 추출하며, 담당자가 확인한 항목만 반영됩니다. 이미지(PNG/JPG)는 서버에 OCR 엔진이 설치된 경우에만 처리됩니다{% if not ocr %} <span class="badge-pill mock">현재 OCR 미설치</span>{% endif %}.</p>
   {% if can_edit %}<form method="post" enctype="multipart/form-data" action="{{ url_for('clients.upload', cid=c.id) }}" class="d-flex gap-2">{{ ui.csrf() }}
-    <input type="file" name="file" accept=".xlsx,.pdf" class="form-control" required><button class="btn btn-primary text-nowrap">업로드</button></form>{% endif %}
+    <input type="file" name="file" accept=".xlsx,.pdf,.docx,.png,.jpg,.jpeg" class="form-control" required><button class="btn btn-primary text-nowrap">업로드</button></form>{% endif %}
   <h6 class="mt-4">최근 업로드</h6>
   <table class="table table-soft mb-0"><thead><tr><th>#</th><th>파일</th><th>유형</th><th>상태</th><th>일시</th></tr></thead><tbody>
   {% for j in jobs %}<tr><td>{{ j.id }}</td><td><a href="{{ url_for('clients.review_import', cid=c.id, jid=j.id) }}">{{ j.filename }}</a></td><td>{{ j.kind }}</td><td>{{ {'DRAFT':'확인 대기','APPLIED':'반영','DISCARDED':'폐기'}[j.status] }}</td><td>{{ j.created_at[:16] }}</td></tr>

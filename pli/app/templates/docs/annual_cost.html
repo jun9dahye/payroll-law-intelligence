@@ -1,0 +1,15 @@
+{% set title = "연간 인건비 증감 보고서" %}{% include "docs/_head.html" %}
+{% set t = res.totals %}
+<h2>1. 요약</h2>
+<p>{{ scen.year }}년 기준, 선택한 법령 {{ res['items']|length }}건을 동시에 반영하면 연간 인건비가 <b>{{ t.employer_cost.delta|signed }}원</b>{% if t.employer_cost.pct is not none %} ({{ '%+.2f'|format(t.employer_cost.pct) }}%){% endif %} 변동합니다.
+({{ '실제 가명 명부 ' ~ res.headcount ~ '명 기준' if res.basis == 'ACTUAL' else '대표 케이스 가중치 기반 추정' }})</p>
+<h2>2. 월별 인건비</h2>
+<table><tr><th>월</th><th>개정 전</th><th>개정 후</th><th>증감</th></tr>
+{% for m in res.monthly %}<tr><td>{{ m.month }}월</td><td>{{ m.before|won }}</td><td>{{ m.after|won }}</td><td>{{ m.delta|signed }}</td></tr>{% endfor %}</table>
+<h2>3. 법령별 기여도</h2>
+<table><tr><th>법령 항목</th><th>연 증감</th></tr>{% for c in res.contributions %}<tr><td>{{ c.label }}</td><td>{{ c.annual_delta|signed }}</td></tr>{% endfor %}
+<tr><td>복수 적용 상호작용</td><td>{{ res.interaction|signed }}</td></tr></table>
+<h2>4. 그룹별</h2>
+{% for g, lbl in [('employment_type','고용형태'),('site','사업장'),('pay_band','급여 구간')] %}
+<table><tr><th>{{ lbl }}</th><th>인원</th><th>연 증감</th></tr>{% for key, v in res.groups.get(g, {}).items() %}<tr><td>{{ key }}</td><td>{{ v.headcount }}</td><td>{{ v.annual_delta|signed }}</td></tr>{% endfor %}</table>{% endfor %}
+<p style="font-size:11px;color:#777">{{ disclaimer }}</p>

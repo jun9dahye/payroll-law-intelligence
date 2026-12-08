@@ -2,7 +2,7 @@
 {% import "_macros.html" as ui with context %}
 {% block title %}대응 현황 관리{% endblock %}
 {% block content %}
-<div class="page-title"><div><h1>대응 현황 관리</h1><div class="sub">미검토 → 검토 중 → 변경 요청 → 적용 완료 → 검수 완료</div></div>
+<div class="page-title"><div><h1>대응 현황 관리</h1><div class="sub">{{ M.ACTION_STATUSES.values()|join(' → ') }} · 승인·반려·최종 완료는 검토자만, 본인 작성 건 자기 승인 불가{% if f.get('overdue') %} · <b>기한 경과만 표시</b>{% endif %}</div></div>
   <div class="btn-group"><a href="{{ url_for('actions.index', view='board') }}" class="btn btn-sm {{ 'btn-primary' if view == 'board' else 'btn-outline-primary' }}">칸반</a>
     <a href="{{ url_for('actions.index', view='list') }}" class="btn btn-sm {{ 'btn-primary' if view == 'list' else 'btn-outline-primary' }}">리스트</a></div></div>
 <form class="card p-2 mb-3 d-flex flex-row gap-2 align-items-center"><input type="hidden" name="view" value="{{ view }}">

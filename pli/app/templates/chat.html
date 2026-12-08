@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}법령 Q&A{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>법령 Q&amp;A</h1><div class="sub">등록된 조문·기준표·내 권한의 고객사 정보만 근거로 답합니다. 계산 질문은 계산 엔진이 계산합니다 ·
+  {% if provider == 'claude' %}<span class="badge-pill v-ok">Claude 요약</span>{% else %}<span class="badge-pill mock">오프라인: 조문 발췌(실제 AI 아님)</span>{% endif %} · 검색 = 키워드 + 문자 n-gram 벡터(로컬)</div></div></div>
+<div class="row g-3">
+  <div class="col-lg-3">
+    <a href="{{ url_for('chat.index') }}" class="btn btn-sm btn-primary w-100 mb-2">+ 새 대화</a>
+    <form class="mb-2"><input name="q" value="{{ kw }}" class="form-control form-control-sm" placeholder="지난 대화 검색"></form>
+    {% if kw %}<div class="card p-2 mb-2 small"><b>검색 결과</b>{% for m in found %}<div><a href="{{ url_for('chat.index', s=m.session_id) }}">{{ m.content[:40] }}</a></div>{% else %}<div class="text-muted">없음</div>{% endfor %}</div>{% endif %}
+    <div class="card p-2 small">{% for s in sessions %}<div class="d-flex justify-content-between {{ 'fw-bold' if cur and cur.id == s.id }}"><a href="{{ url_for('chat.index', s=s.id) }}" class="text-truncate">{{ s.title or '(제목 없음)' }}</a>
+      <form method="post" action="{{ url_for('chat.delete', sid=s.id) }}" data-confirm="이 대화를 삭제할까요?">{{ ui.csrf() }}<button class="btn btn-link btn-sm p-0 text-muted">✕</button></form></div>{% else %}<div class="text-muted">대화 이력 없음</div>{% endfor %}</div>
+  </div>
+  <div class="col-lg-9">
+    <div class="chat-box mb-2" id="box">
+      {% for m in msgs %}{% set meta = m.meta_json|fromjson %}
+      <div class="m {{ m.role }}">{{ m.content }}
+        {% if m.role == 'assistant' %}<div class="small text-muted mt-2 border-top pt-1">기준일 {{ meta.as_of }} · 유형 {{ {'CALC':'계산 엔진','RATE':'기준표','CLIENT':'고객사 영향','LAW':'조문 검색'}.get(meta.intent, meta.intent) }}
+          {% for s in meta.sources %}<div>· {% if s.type == 'LAW' %}<a href="{{ s.link }}">{{ s.title }} {{ s.article_ref }}</a> [{{ s.stage }}{{ ', 확정 전' if not s.confirmed }}] <a href="{{ s.url }}" target="_blank" rel="noopener">원문↗</a>
+            {% elif s.type == 'RATE' %}{{ s.title }} {{ s.value }} (적용 {{ s.valid_from }}) {% if s.url %}<a href="{{ s.url }}" target="_blank" rel="noopener">출처↗</a>{% endif %}
+            {% else %}<a href="{{ s.link }}">{{ s.title }}</a>{% endif %}</div>{% endfor %}
+          {% if meta.trace %}<details><summary>계산 근거</summary><table class="table table-sm trace mb-0">{% for t in meta.trace %}<tr><td>{{ t[0] }}</td><td>{{ t[1] }}</td><td class="text-end">{{ t[2]|won }}</td></tr>{% endfor %}</table></details>{% endif %}
+        </div>{% endif %}</div>
+      {% else %}<div class="text-muted">질문을 입력하거나 아래 추천 질문을 눌러 보세요.</div>{% endfor %}
+      <span id="end"></span>
+    </div>
+    <form method="post" action="{{ url_for('chat.ask') }}" class="d-flex gap-2" data-loading="답변 작성 중…">{{ ui.csrf() }}{% if cur %}<input type="hidden" name="sid" value="{{ cur.id }}">{% endif %}
+      <input name="q" id="q" class="form-control" placeholder="예: 식대 비과세 한도가 바뀌면 우리 고객사 영향은?" maxlength="500" required autocomplete="off"><button class="btn btn-primary text-nowrap">질문</button></form>
+    <div class="mt-2">{% for s in suggested %}<button type="button" class="btn btn-sm btn-outline-secondary me-1 mb-1" onclick="document.getElementById('q').value=this.innerText;document.getElementById('q').focus()">{{ s }}</button>{% endfor %}</div>
+    <div class="small text-muted mt-2">답변은 업무 참고용입니다. 실명·주민번호 등 개인정보는 입력하지 마세요(자동 마스킹).</div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script>const b=document.getElementById('box'); b.scrollTop=b.scrollHeight;</script>{% endblock %}

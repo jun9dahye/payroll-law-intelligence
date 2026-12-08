@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}ERP 반영 검증{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>ERP 반영 검증 · 급여 교차검증</h1><div class="sub">고객사 ERP 에서 내려받은 자료를 읽어 비교만 합니다. 시스템은 실제 ERP 를 변경하지 않습니다.</div></div></div>
+{% if current_user.role != 'VIEWER' %}
+<form method="post" enctype="multipart/form-data" action="{{ url_for('erp.run') }}" class="card p-3 mb-3" data-loading="검증 중…">{{ ui.csrf() }}
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label">고객사</label><select name="client_id" class="form-select form-select-sm">{% for c in clients %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">검증 유형</label><select name="kind" class="form-select form-select-sm" id="kind"><option value="SETTINGS">ERP 설정값 검증</option><option value="PAYROLL">급여 결과 교차검증</option></select></div>
+    <div class="col-md-2"><label class="form-label">검증 기준일</label><input type="date" name="reference_date" value="{{ today }}" class="form-control form-control-sm"></div>
+    <div class="col-md-1"><label class="form-label">허용 오차(원)</label><input type="number" name="tolerance" value="10" min="0" class="form-control form-control-sm"></div>
+    <div class="col-md-3"><label class="form-label">파일 (xlsx / csv)</label><input type="file" name="file" accept=".xlsx,.csv" class="form-control form-control-sm" required></div>
+    <div class="col-md-1"><button class="btn btn-sm btn-primary w-100">검증</button></div>
+  </div>
+  <div class="small text-muted mt-2">샘플 파일: <a href="{{ url_for('erp.sample', kind='settings') }}">설정값 검증</a> · <a href="{{ url_for('erp.sample', kind='payroll') }}">급여 교차검증</a> · 급여 교차검증은 가명 명부(가명코드)가 필요합니다.</div>
+</form>
+{% endif %}
+<div class="card"><div class="card-header">검증 이력</div>
+<table class="table mb-0"><thead><tr><th>#</th><th>고객사</th><th>유형</th><th>기준일</th><th>파일</th><th>결과</th><th>일시</th></tr></thead><tbody>
+{% for v in rows %}<tr><td><a href="{{ url_for('erp.detail', vid=v.id) }}">{{ v.id }}</a></td><td>{{ v.client.name }}</td><td>{{ '설정값' if v.kind == 'SETTINGS' else '급여 교차' }}</td><td>{{ v.reference_date }}</td><td class="small">{{ v.filename }}</td>
+  <td>{% for k, n in v.summary.get('counts', {}).items() %}<span class="badge-pill {{ 'v-ok' if k == 'OK' else ('v-req' if k in ('NOT_APPLIED','WRONG_VALUE','DATE_MISMATCH') else 'v-exp') }} me-1">{{ RESULTS.get(k, k) }} {{ n }}</span>{% endfor %}</td><td class="small">{{ v.created_at[:16] }}</td></tr>
+{% else %}<tr><td colspan="7">{{ ui.empty('검증 이력이 없습니다. 샘플 파일 형식으로 ERP 자료를 올려 검증하세요.') }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

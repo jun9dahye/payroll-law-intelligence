@@ -1,6 +1,8 @@
-"""RAG 키워드 검색 (SQLite FTS5 · BM25).
+"""RAG 키워드 검색.
 
-조문·고시·행정해석을 조/항 단위로 색인하고, AI 호출 시 근거 후보를 찾는다.
+조문·고시·행정해석을 조/항 단위로 rag_fts 에 색인하고, AI 호출 시 근거 후보를 찾는다.
+- SQLite: FTS5 가상 테이블 + BM25 (점수가 낮을수록 관련도 높음)
+- PostgreSQL(Supabase): tsvector(simple) + GIN 색인 + ts_rank
 """
 import re
 
@@ -19,11 +21,17 @@ def index_article(article):
 
 
 def search(query, k=5):
+    # 한글·영문·숫자 2자 이상만 남겨 질의 문법 주입을 막는다
     terms = [t for t in re.findall(r"[가-힣A-Za-z0-9]{2,}", query or "")][:12]
     if not terms:
         return []
-    match = " OR ".join(f'"{t}"' for t in terms)
-    rows = db.session.execute(
-        text("SELECT source_id, article_ref, text, bm25(rag_fts) AS score FROM rag_fts "
-             "WHERE rag_fts MATCH :q ORDER BY score LIMIT :k"), {"q": match, "k": k}).fetchall()
-    return [{"article_id": int(r[0]), "article_ref": r[1], "text": r[2], "score": r[3]} for r in rows]
+    if db.engine.dialect.name == "postgresql":
+        sql = ("SELECT source_id, article_ref, text, ts_rank(tsv, q) AS score "
+               "FROM rag_fts, to_tsquery('simple', :q) q WHERE tsv @@ q ORDER BY score DESC LIMIT :k")
+        match = " | ".join(f"{t}:*" for t in terms)
+    else:
+        sql = ("SELECT source_id, article_ref, text, bm25(rag_fts) AS score FROM rag_fts "
+               "WHERE rag_fts MATCH :q ORDER BY score LIMIT :k")
+        match = " OR ".join(f'"{t}"' for t in terms)
+    rows = db.session.execute(text(sql), {"q": match, "k": k}).fetchall()
+    return [{"article_id": int(r[0]), "article_ref": r[1], "text": r[2], "score": float(r[3])} for r in rows]

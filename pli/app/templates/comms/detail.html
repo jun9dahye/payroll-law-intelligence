@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}커뮤니케이션 #{{ cm.id }}{% endblock %}
+{% block content %}
+{% set editable = cm.status in ('DRAFT','REJECTED') and current_user.role != 'VIEWER' %}
+<div class="page-title"><div><h1>{{ cm.client.name }} · {{ cm.subject }}</h1>
+  <div class="sub"><span class="badge-pill v-exp">{{ cm.status_label }}</span> · 회신 {{ REPLIES.get(cm.reply_status) }}{% if cm.approved_at %} · 승인 {{ cm.approved_at[:16] }}{% endif %}{% if cm.sent_on %} · 발송 기록 {{ cm.sent_on }}{% endif %}</div></div>
+  <a href="{{ url_for('comms.index') }}" class="btn btn-sm btn-outline-secondary">← 목록</a></div>
+<div class="notice-box warn mb-3">메일 연동이 구축되지 않아 <b>이 시스템은 메일을 보내지 않습니다.</b> 승인 후 '본문 복사'로 복사해 회사 메일에서 직접 보내고, 보낸 뒤 '발송 기록'을 남기세요.</div>
+<div class="row g-3">
+  <div class="col-lg-7"><form method="post" action="{{ url_for('comms.edit', cid=cm.id) }}" class="card p-3">{{ ui.csrf() }}
+    <label class="form-label">받는 사람 (고객사 담당자)</label><input name="recipient" class="form-control form-control-sm mb-2" value="{{ cm.recipient or '' }}" {{ 'readonly' if not editable }}>
+    <label class="form-label">제목</label><input name="subject" id="subj" class="form-control form-control-sm mb-2" value="{{ cm.subject }}" {{ 'readonly' if not editable }}>
+    <label class="form-label">본문</label><textarea name="body" id="body" class="form-control" rows="16" {{ 'readonly' if not editable }}>{{ cm.body }}</textarea>
+    <div class="d-flex gap-2 mt-2 align-items-center"><label class="small">안내 예정일</label><input type="date" name="planned_on" value="{{ cm.planned_on or '' }}" class="form-control form-control-sm" style="width:auto" {{ 'readonly' if not editable }}>
+      {% if editable %}<button class="btn btn-sm btn-primary ms-auto">저장</button>{% endif %}</div>
+    {% if docs %}<div class="small mt-2">첨부 예정 문서: {% for d in docs %}<a href="{{ url_for('reports.edit', did=d.id) }}">{{ d.type_label }}({{ d.status_label }})</a>{{ ', ' if not loop.last }}{% endfor %} — 메일에 직접 첨부하세요.</div>{% endif %}
+  </form></div>
+  <div class="col-lg-5">
+    <div class="card p-3 mb-3"><h6>진행</h6>
+      {% if cm.status == 'APPROVED' or cm.status == 'SENT_MANUAL' %}<button type="button" class="btn btn-sm btn-secondary w-100 mb-2" onclick="navigator.clipboard.writeText(document.getElementById('subj').value + '\n\n' + document.getElementById('body').value).then(()=>this.innerText='복사했습니다 ✔')">제목+본문 복사</button>
+      {% else %}<div class="small text-muted mb-2">복사는 검토자 승인 후 가능합니다.</div>{% endif %}
+      {% if current_user.role != 'VIEWER' %}
+      <form method="post" action="{{ url_for('comms.status', cid=cm.id) }}" class="d-flex flex-column gap-1">{{ ui.csrf() }}
+        {% if cm.status in ('DRAFT','REJECTED') %}<button name="to" value="REQUESTED" class="btn btn-sm btn-primary">검토 요청</button>{% endif %}
+        {% if cm.status == 'REQUESTED' and current_user.role in ('REVIEWER','ADMIN') %}<input name="comment" class="form-control form-control-sm" placeholder="의견(반려 시 필수)">
+          <div class="d-flex gap-1"><button name="to" value="APPROVED" class="btn btn-sm btn-primary flex-fill">승인</button><button name="to" value="REJECTED" class="btn btn-sm btn-outline-secondary flex-fill">반려</button></div>{% endif %}
+        {% if cm.status == 'APPROVED' %}<div class="d-flex gap-1"><input type="date" name="sent_on" class="form-control form-control-sm"><button name="to" value="SENT_MANUAL" class="btn btn-sm btn-outline-primary text-nowrap" data-confirm="외부 메일로 직접 발송한 사실을 기록합니다. 실제로 보냈나요?">발송 기록</button></div>{% endif %}
+      </form>{% endif %}</div>
+    {% if current_user.role != 'VIEWER' %}<form method="post" action="{{ url_for('comms.add_log', cid=cm.id) }}" class="card p-3 mb-3">{{ ui.csrf() }}<h6>회신·요청·후속 기록</h6>
+      <div class="d-flex gap-1 mb-1"><select name="kind" class="form-select form-select-sm">{% for k, v in LOG_KINDS.items() if k != 'STATUS' %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+        <select name="reply_status" class="form-select form-select-sm"><option value="">(회신 상태 유지)</option>{% for k, v in REPLIES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      <textarea name="content" class="form-control form-control-sm mb-1" rows="2" placeholder="고객 회신 요지, 추가 요청, 답변, 후속 조치"></textarea>
+      <button class="btn btn-sm btn-secondary">기록</button></form>{% endif %}
+    <div class="card p-3"><h6>이력</h6><ul class="timeline">{% for lg in logs %}<li><b>{{ LOG_KINDS.get(lg.kind, lg.kind) }}</b> {{ lg.content }}<div class="small text-muted">{{ lg.created_at[:16] }}</div></li>{% else %}<li class="text-muted">없음</li>{% endfor %}</ul></div>
+  </div>
+</div>
+{% endblock %}

@@ -37,4 +37,18 @@
   <td><input form="rf" type="date" name="valid_to" class="form-control form-control-sm"></td><td><input form="rf" name="source_url" class="form-control form-control-sm" placeholder="https://" required></td>
   <td class="d-flex gap-1"><input form="rf" name="note" class="form-control form-control-sm"><form id="rf" method="post" action="{{ url_for('admin.save_rate') }}" class="m-0">{{ ui.csrf() }}<button class="btn btn-sm btn-primary">추가</button></form></td></tr>
 </tbody></table></div>
+
+<div class="card mt-3" id="wht"><div class="card-header">근로소득 간이세액표 <small class="text-muted fw-normal">국세청 공식 엑셀을 '이상/미만/1~11' 형식으로 올리세요. 미등록 시 소득세는 근사 산식(화면에 표시)</small></div>
+<div class="p-3">
+  <table class="table table-soft"><thead><tr><th>적용 시작일</th><th>행 수</th><th>출처</th><th></th></tr></thead><tbody>
+  {% for vf, n, url in wht %}<tr><td>{{ vf }}</td><td>{{ n }}</td><td><a href="{{ url }}" target="_blank" rel="noopener" class="small">출처</a></td>
+    <td><form method="post" action="{{ url_for('admin.delete_wht') }}" data-confirm="{{ vf }} 간이세액표를 삭제할까요?">{{ ui.csrf() }}<input type="hidden" name="valid_from" value="{{ vf }}"><button class="btn btn-sm btn-light">삭제</button></form></td></tr>
+  {% else %}<tr><td colspan="4" class="text-muted">등록된 간이세액표가 없습니다 → 소득세는 근사 산식으로 계산됩니다.</td></tr>{% endfor %}</tbody></table>
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('admin.upload_wht') }}" class="row g-2" data-loading="간이세액표 등록 중…">{{ ui.csrf() }}
+    <div class="col-md-2"><input type="date" name="valid_from" class="form-control form-control-sm" required></div>
+    <div class="col-md-4"><input name="source_url" class="form-control form-control-sm" placeholder="https://www.nts.go.kr/... (공식 출처)" required></div>
+    <div class="col-md-2"><select name="unit" class="form-select form-select-sm"><option value="1000">금액 단위: 천원</option><option value="1">금액 단위: 원</option></select></div>
+    <div class="col-md-3"><input type="file" name="file" accept=".xlsx" class="form-control form-control-sm" required></div>
+    <div class="col-md-1"><button class="btn btn-sm btn-primary w-100">등록</button></div></form>
+</div></div>
 {% endblock %}

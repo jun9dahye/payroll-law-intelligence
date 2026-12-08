@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}과거 대응 사례{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>과거 대응 사례</h1><div class="sub">최종 완료(검수)된 실제 처리 이력만 표시합니다. 비슷한 개정이 오면 이전 판단 근거·조치·의견을 참고하세요.</div></div></div>
+<form class="card p-2 mb-3 d-flex flex-row gap-2 align-items-center">
+  <input name="q" value="{{ f.get('q', '') }}" class="form-control form-control-sm" placeholder="고객사·법령·의견 검색" style="max-width:260px">
+  <select name="key" class="form-select form-select-sm" style="width:auto"><option value="">기준 항목 전체</option>{% for k in keys %}<option value="{{ k }}" {{ 'selected' if f.get('key') == k }}>{{ k|keylabel }}</option>{% endfor %}</select>
+  <select name="verdict" class="form-select form-select-sm" style="width:auto"><option value="">판정 전체</option>{% for k, v in VERDICTS.items() %}<option value="{{ k }}" {{ 'selected' if f.get('verdict') == k }}>{{ v }}</option>{% endfor %}</select>
+  <label class="small text-nowrap"><input type="checkbox" name="open" value="1" {{ 'checked' if f.get('open') }}> 진행 중 포함</label>
+  <button class="btn btn-sm btn-secondary">검색</button></form>
+<div class="card"><table class="table mb-0"><thead><tr><th>고객사</th><th>법령 · 변경 항목</th><th>판정</th><th>조치 내용</th><th>처리 의견</th><th>상태</th><th>완료일</th></tr></thead><tbody>
+{% for a in rows %}{% set r = a.impact %}<tr><td class="text-nowrap">{{ a.client.name }}</td>
+  <td><a href="{{ url_for('actions.detail', aid=a.id) }}">{{ r.change_item.description }}</a><div class="small text-muted">{{ r.change_item.amendment.title }}</div></td>
+  <td>{{ ui.verdict(r.verdict) }}</td><td class="small">{{ r.recommended_setting or r.action_summary or '-' }}</td>
+  <td class="small">{% for lg in a.logs if lg.comment %}{{ lg.comment }}{{ ' / ' if not loop.last }}{% endfor %}</td><td>{{ ui.status(a.status) }}</td><td class="text-nowrap">{{ (a.completed_at or '')[:10] or '-' }}</td></tr>
+{% else %}<tr><td colspan="7">{{ ui.empty('조건에 맞는 완료 사례가 없습니다. 조치가 최종 완료되면 자동으로 쌓입니다.', url_for('cases.index', open=1), '진행 중 건 포함해 보기') }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

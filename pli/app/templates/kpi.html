@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}성과 KPI{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>성과 KPI</h1><div class="sub">실측값만 '실적'으로 표시합니다. 목표·도입 전 기준·데모 예시값은 별도 열로 구분되며 실적으로 집계하지 않습니다.</div></div></div>
+<div class="card mb-3"><div class="card-header">시스템 자동 집계 (실측) <small class="text-muted fw-normal">표본이 없으면 '측정 전'</small></div>
+<table class="table mb-0"><thead><tr><th>지표</th><th class="text-end">값</th><th class="text-end">표본</th><th>산출 기준</th></tr></thead><tbody>
+{% for name, val, n, how, link in auto %}<tr><td><a href="{{ link }}">{{ name }}</a></td><td class="text-end fw-bold">{{ val if val is not none else '측정 전' }}</td><td class="text-end">{{ n }}</td><td class="small text-muted">{{ how }}</td></tr>{% endfor %}
+</tbody></table></div>
+
+<div class="card mb-3"><div class="card-header">업무 시간 절감 KPI <small class="text-muted fw-normal">작업 시간은 시스템이 자동 측정할 수 없어 담당자 입력값만 사용</small></div>
+<div class="table-responsive"><table class="table mb-0"><thead><tr><th>KPI</th>{% for k, v in KPI_KINDS.items() %}<th class="text-end">{{ v }}</th>{% endfor %}</tr></thead><tbody>
+{% for key, (label, better) in KPI_DEFS.items() %}<tr><td>{{ label }} <small class="text-muted">({{ '낮을수록 좋음' if better == 'lower' else '높을수록 좋음' }})</small></td>
+  {% for kind in KPI_KINDS %}{% set ms = table[key][kind] %}<td class="text-end">{% if ms %}{% set last = ms[-1] %}
+    <span class="{{ 'badge-pill mock' if kind == 'DEMO' else ('fw-bold' if kind == 'ACTUAL' else '') }}">{{ '%g'|format(last.value) }}</span><div class="small text-muted">{{ last.period or '' }}{{ ' · ' ~ ms|length ~ '건' if ms|length > 1 }}</div>
+  {% else %}<span class="text-muted small">{{ '측정 전' if kind == 'ACTUAL' else '-' }}</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div>
+<div class="small text-muted p-2">데모 예시값은 시연용이며 실제 성과가 아닙니다. 실측 KPI 는 관리자가 '실측'으로 기록한 값만 표시됩니다.</div></div>
+
+{% if current_user.role == 'ADMIN' %}
+<form method="post" action="{{ url_for('admin.save_kpi') }}" class="card p-3">{{ ui.csrf() }}<h6>KPI 값 기록</h6>
+  <div class="row g-2"><div class="col-md-4"><select name="kpi_key" class="form-select form-select-sm">{% for k, v in KPI_DEFS.items() %}<option value="{{ k }}">{{ v[0] }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><select name="kind" class="form-select form-select-sm">{% for k, v in KPI_KINDS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div class="col-md-1"><input name="value" class="form-control form-control-sm" placeholder="값" required></div>
+    <div class="col-md-2"><input name="period" class="form-control form-control-sm" placeholder="기간(2026-12)"></div>
+    <div class="col-md-2"><input name="note" class="form-control form-control-sm" placeholder="측정 방법"></div>
+    <div class="col-md-1"><button class="btn btn-sm btn-primary w-100">기록</button></div></div></form>
+{% endif %}
+{% endblock %}

@@ -69,3 +69,34 @@ def value_in_text(value, text):
 
 def sentences(text):
     return [s.strip() for s in re.split(r"(?<=[.다])\s+|\n", text or "") if s.strip()]
+
+
+def _ordered_nums(text):
+    out = []
+    for m in _NUM.finditer(text or ""):
+        raw, unit = m.group(1).replace(",", ""), (m.group(2) or "").replace(" ", "")
+        try:
+            v = float(raw)
+        except ValueError:
+            continue
+        if unit == "만원":
+            v *= 10000
+        elif unit == "천원":
+            v *= 1000
+        out.append((fmt_num(v), m.group(0).strip()))
+    return out
+
+
+def numeric_changes(before, after):
+    """개정 전·후 조문의 수치 변경(금액·비율·기간)을 순서대로 짝지어 반환. 원문 표기를 그대로 보여준다.
+    [{'before': '1천분의 90', 'after': '1천분의 95', 'kind': '변경'}, ...]"""
+    b, a = _ordered_nums(before), _ordered_nums(after)
+    bset, aset = {x[0] for x in b}, {x[0] for x in a}
+    only_b = [x for x in b if x[0] not in aset]
+    only_a = [x for x in a if x[0] not in bset]
+    rows = []
+    for i in range(max(len(only_b), len(only_a))):
+        ob = only_b[i][1] if i < len(only_b) else None
+        oa = only_a[i][1] if i < len(only_a) else None
+        rows.append({"before": ob, "after": oa, "kind": "변경" if ob and oa else ("신설" if oa else "삭제")})
+    return rows

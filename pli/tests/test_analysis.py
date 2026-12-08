@@ -55,7 +55,7 @@ def test_seeded_verdicts(app):
     assert _result("누리소프트", "9.0 → 9.5").verdict == "CHANGE_REQUIRED"
     assert _result("한빛정밀", "9.0 → 9.5").verdict == "COMPLIANT"
     assert _result("다온물류", "최저임금").verdict == "CHANGE_REQUIRED"
-    assert _result("세움건설", "9.0 → 9.5").verdict == "NEEDS_EXPERT"
+    assert _result("세움건설", "9.0 → 9.5").verdict == "INSUFFICIENT_INFO"  # ERP 설정 미등록 → 정보 부족
     assert _result("하람의료", "통상임금").verdict == "NEEDS_EXPERT"
     assert _result("미소카페", "통상임금").verdict == "NOT_APPLICABLE"
 
@@ -70,7 +70,7 @@ def test_meal_limit_verdicts_after_analysis(app):
     by = {r.client.name: r for r in ImpactResult.query.filter_by(change_item_id=it.id).all()}
     assert by["(가상) 한빛정밀제조"].verdict == "CHANGE_RECOMMENDED"   # 식대 20만원: 신·구 한도 이내
     assert by["(가상) 다온물류"].verdict == "CHANGE_RECOMMENDED"       # 식대 10만원, 세액 영향 없음
-    assert by["(가상) 미소카페"].verdict == "NEEDS_EXPERT"             # ERP 한도 설정 미등록
+    assert by["(가상) 미소카페"].verdict == "INSUFFICIENT_INFO"        # ERP 한도 설정 미등록 → 정보 부족
     assert all(r.is_tentative for r in by.values())                     # 입법예고 → 예정
     # 식대 23만원이면 한도 변경 구간(20만~25만)에 걸쳐 과세소득이 달라진다 → 변경 필요
     hanbit = Client.query.filter(Client.name.contains("한빛정밀")).one()

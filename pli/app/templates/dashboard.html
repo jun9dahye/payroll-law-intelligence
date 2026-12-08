@@ -10,11 +10,23 @@
 </div>
 
 <div class="row g-3 mb-3">
-  <div class="col"><div class="card kpi p-3"><div class="lbl">신규 개정 (7일·미분석)</div><div class="num">{{ s.new_count }}</div></div></div>
-  <div class="col"><div class="card kpi teal p-3"><div class="lbl">시행 예정 30 / 60 / 90일</div><div class="num">{{ s.upcoming[30]|length }} <small class="text-muted fs-6">/ {{ s.upcoming[60]|length }} / {{ s.upcoming[90]|length }}</small></div></div></div>
-  <div class="col"><div class="card kpi p-3"><div class="lbl">영향받는 고객사</div><div class="num">{{ s.affected_clients }}</div></div></div>
-  <div class="col"><div class="card kpi p-3"><div class="lbl">변경 필요 (미완료)</div><div class="num">{{ s.change_required }}</div></div></div>
-  <div class="col"><div class="card kpi red p-3"><div class="lbl">조치 기한 경과</div><div class="num" style="color:var(--et-red)">{{ s.overdue|length }}</div></div></div>
+  <div class="col-6 col-md"><a class="kpi-link" href="{{ url_for('laws.index', sort='recent') }}"><div class="card kpi p-3"><div class="lbl">신규 개정 (7일·미분석)</div><div class="num">{{ s.new_count }}</div></div></a></div>
+  <div class="col-6 col-md"><a class="kpi-link" href="{{ url_for('calendar.index', view='list', type='EFFECTIVE') }}"><div class="card kpi teal p-3"><div class="lbl">시행 예정 30 / 60 / 90일</div><div class="num">{{ s.upcoming[30]|length }} <small class="text-muted fs-6">/ {{ s.upcoming[60]|length }} / {{ s.upcoming[90]|length }}</small></div></div></a></div>
+  <div class="col-6 col-md"><a class="kpi-link" href="{{ url_for('impact.index') }}"><div class="card kpi p-3"><div class="lbl">영향받는 고객사</div><div class="num">{{ s.affected_clients }}</div></div></a></div>
+  <div class="col-6 col-md"><a class="kpi-link" href="{{ url_for('actions.index', view='list', verdict='CHANGE_REQUIRED') }}"><div class="card kpi p-3"><div class="lbl">변경 필요 (미완료)</div><div class="num">{{ s.change_required }}</div></div></a></div>
+  <div class="col-6 col-md"><a class="kpi-link" href="{{ url_for('actions.index', view='list', overdue=1) }}"><div class="card kpi red p-3"><div class="lbl">조치 기한 경과</div><div class="num" style="color:var(--et-red)">{{ s.overdue|length }}</div></div></a></div>
+</div>
+<div class="row g-2 mb-3">
+  {% for k, label in M.IMPACT_CATEGORIES.items() %}
+  <div class="col-6 col-md"><a class="kpi-link" href="{{ url_for('impact.index', category=k) }}"><div class="card p-2 small"><span class="text-muted">{{ label }}</span> <b class="float-end">{{ s.categories.get(k, 0) }}</b></div></a></div>
+  {% endfor %}
+</div>
+<div class="row g-2 mb-3">
+  <div class="col-6 col-md"><a class="kpi-link" href="{{ url_for('impact.index', stale=1) }}"><div class="card p-2 small {{ 'border-warning' if s.stale }}">⟳ 재검토 필요 <b class="float-end">{{ s.stale }}</b></div></a></div>
+  <div class="col-6 col-md"><a class="kpi-link" href="{{ url_for('erp.index') }}"><div class="card p-2 small {{ 'border-danger' if s.erp_errors }}">ERP 검증 불일치 <b class="float-end">{{ s.erp_errors }}</b></div></a></div>
+  <div class="col-6 col-md"><a class="kpi-link" href="{{ url_for('comms.index', status='SENT_MANUAL', reply='NONE') }}"><div class="card p-2 small">회신 대기 안내 <b class="float-end">{{ s.awaiting_reply }}</b></div></a></div>
+  <div class="col-6 col-md"><a class="kpi-link" href="{{ url_for('calendar.index', view='list', type='CLOSE') }}"><div class="card p-2 small">7일 내 급여 마감 <b class="float-end">{{ s.closing|length }}</b>
+    {% for d, c in s.closing[:3] %}<div class="text-muted text-truncate">{{ d[5:] }} {{ c.name }}</div>{% endfor %}</div></a></div>
 </div>
 
 <div class="row g-3">

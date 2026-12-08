@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}구조화 분석 v{{ rep.version_no }}{% endblock %}
+{% block content %}
+{% set editor = current_user.role in ('ADMIN','CONSULTANT','REVIEWER') and rep.status != 'SUPERSEDED' %}
+<div class="page-title"><div><h1>{{ am.title }} · 구조화 분석 v{{ rep.version_no }}</h1>
+  <div class="sub">{{ ui.stage(am) }} · 분석 {{ rep.created_at[:16] }} ·
+    {% if rep.provider == 'claude' %}<span class="badge-pill v-ok">Claude AI ({{ rep.model }})</span>{% else %}<span class="badge-pill mock">오프라인 규칙 엔진 — 실제 AI 분석 아님</span>{% endif %}
+    · {{ {'DRAFT':'초안(검토 전)','REVIEWED':'검토 완료','SUPERSEDED':'이전 버전'}.get(rep.status) }}</div></div>
+  <div class="d-flex gap-2"><a href="{{ url_for('laws.detail', aid=am.id) }}" class="btn btn-sm btn-outline-secondary">← 법령</a>
+    {% if current_user.role != 'VIEWER' %}<form method="post" action="{{ url_for('laws.create_report', aid=am.id) }}" data-loading="재분석 중…">{{ ui.csrf() }}<button class="btn btn-sm btn-primary">재분석(새 버전)</button></form>{% endif %}</div>
+</div>
+{% if outdated %}<div class="notice-box warn mb-3">이 분석 이후 법령 원문·시행일·진행 상태가 바뀌었습니다. 재분석이 필요합니다.</div>{% endif %}
+{% if rep.error %}<div class="notice-box warn mb-3">AI 호출 오류로 오프라인 결과를 저장했습니다: {{ rep.error }}</div>{% endif %}
+{% set snap = rep.law_snapshot_json|fromjson %}
+<div class="notice-box teal mb-3 small">분석 기준: 진행 상태 {{ snap.stage_label or '-' }} · 시행일 {{ snap.effective_on or '-' }} · 법령 해시 {{ rep.law_version_hash[:12] }}
+  · 범례 <span class="badge-pill v-ok">원문 근거</span> <span class="badge-pill v-na">등록 정보</span> <span class="badge-pill v-exp">해석</span> <span class="badge-pill v-req">판단 보류</span>
+  · 금액은 AI가 아니라 계산 엔진(시뮬레이션)에서 산출합니다.</div>
+
+<div class="d-flex gap-2 mb-2 align-items-center"><span class="small">버전 비교:</span>
+  {% for v in versions if v.id != rep.id %}<a href="{{ url_for('laws.report', rid=rep.id, vs=v.id) }}" class="btn btn-sm {{ 'btn-secondary' if other and other.id == v.id else 'btn-outline-secondary' }}">v{{ v.version_no }}</a>{% else %}<span class="small text-muted">다른 버전 없음</span>{% endfor %}
+  {% if other %}<a href="{{ url_for('laws.report', rid=rep.id) }}" class="small">비교 해제</a>{% endif %}</div>
+
+<form method="post" action="{{ url_for('laws.edit_report', rid=rep.id) }}">{{ ui.csrf() }}
+<div class="card"><table class="table mb-0">
+  <thead><tr><th style="width:170px">항목</th><th>{{ 'AI 원본' if not other else 'v' ~ rep.version_no }}</th><th>{{ '검토자 수정본' if not other else 'v' ~ other.version_no }}</th></tr></thead><tbody>
+  {% for r in rows %}{% set o = r.original %}{% set e = r.edited %}
+  <tr><td class="fw-bold">{{ r.label }}{% if r.changed %}<div><span class="badge-pill v-rec">수정됨</span></div>{% endif %}</td>
+    <td class="f-{{ o.status }}"><span class="badge-pill {{ {'CONFIRMED':'v-ok','REGISTERED':'v-na','INTERPRETATION':'v-exp','HOLD':'v-req'}.get(o.status) }}">{{ STATUS.get(o.status, o.status) }}</span>
+      <div class="mt-1" style="white-space:pre-wrap">{{ o.text }}</div>
+      {% for b in o.basis %}<div class="cite mt-1"><b>{{ b.article_ref }}</b> “{{ b.quote }}”</div>{% endfor %}</td>
+    <td>{% if other %}{% set x = other.effective.get(r.key) or {} %}
+        <span class="badge-pill {{ {'CONFIRMED':'v-ok','REGISTERED':'v-na','INTERPRETATION':'v-exp','HOLD':'v-req'}.get(x.status) }}">{{ STATUS.get(x.status, x.status) }}</span>
+        <div class="mt-1 {{ 'fw-bold' if x.text != (rep.effective.get(r.key) or {}).get('text') }}" style="white-space:pre-wrap">{{ x.text }}</div>
+      {% elif editor %}
+        <textarea name="{{ r.key }}_text" class="form-control form-control-sm" rows="2">{{ (e or o).text }}</textarea>
+        <div class="d-flex gap-1 mt-1"><select name="{{ r.key }}_status" class="form-select form-select-sm" style="width:auto">{% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if (e or o).status == k }}>{{ v }}</option>{% endfor %}</select>
+          <select name="{{ r.key }}_ref" class="form-select form-select-sm" style="width:auto"><option value="">근거 조문</option>{% for a in am.articles %}<option>{{ a.article_ref }}</option>{% endfor %}</select>
+          <input name="{{ r.key }}_quote" class="form-control form-control-sm" placeholder="근거 인용문(원문 그대로, 선택)"></div>
+        {% if e %}<div class="small text-muted mt-1">수정 {{ e.edited_at[:16] }}</div>{% endif %}
+      {% else %}{% if e %}<div style="white-space:pre-wrap">{{ e.text }}</div>{% else %}<span class="text-muted small">수정 없음</span>{% endif %}{% endif %}</td></tr>
+  {% endfor %}</tbody></table>
+  {% if editor and not other %}<div class="p-3 d-flex gap-3 align-items-center justify-content-end">
+    {% if current_user.role in ('REVIEWER','ADMIN') %}<label class="small"><input type="checkbox" name="mark_reviewed" value="1"> 검토 완료로 표시</label>{% endif %}
+    <button class="btn btn-primary btn-sm" data-confirm="수정본을 저장하면 관련 영향 분석이 재검토 대상으로 표시됩니다.">수정본 저장</button></div>{% endif %}
+</div></form>
+{% endblock %}

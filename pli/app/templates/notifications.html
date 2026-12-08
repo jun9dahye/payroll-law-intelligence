@@ -2,8 +2,9 @@
 {% import "_macros.html" as ui with context %}
 {% block title %}알림{% endblock %}
 {% block content %}
-<div class="page-title"><div><h1>알림</h1><div class="sub">시행일 D-30/14/7, 급여 지급 D-5, 조치 기한 경과</div></div>
-  <form method="post" action="{{ url_for('auth.read_all') }}">{{ ui.csrf() }}<button class="btn btn-sm btn-outline-secondary">모두 읽음</button></form>
+<div class="page-title"><div><h1>알림</h1><div class="sub">시스템 내 알림만 제공합니다(외부 메일·메신저 발송 없음). 유형별 수신 여부는 '수신 설정'에서 바꿀 수 있습니다.</div></div>
+  <div class="d-flex gap-2"><a href="{{ url_for('auth.notification_prefs') }}" class="btn btn-sm btn-outline-secondary">수신 설정</a>
+  <form method="post" action="{{ url_for('auth.read_all') }}">{{ ui.csrf() }}<button class="btn btn-sm btn-outline-secondary">모두 읽음</button></form></div>
 </div>
 <div class="card">
 <table class="table mb-0">
@@ -12,11 +13,11 @@
   {% for n in rows %}
   <tr class="{{ '' if n.is_read else 'fw-bold' }}">
     <td class="text-nowrap">{{ n.created_at[:16] }}</td>
-    <td>{{ {'EFFECTIVE':'시행 임박','PAYDAY':'급여 임박','OVERDUE':'기한 경과'}.get(n.type, n.type) }}</td>
+    <td class="text-nowrap">{{ M.NOTIFY_TYPES.get(n.type, n.type) }}</td>
     <td>{{ n.message }}</td>
     <td><form method="post" action="{{ url_for('auth.read_notification', nid=n.id) }}" class="m-0">{{ ui.csrf() }}<button class="btn btn-sm btn-outline-primary">열기</button></form></td>
   </tr>
-  {% else %}<tr><td colspan="4" class="text-center text-muted py-4">알림이 없습니다.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="4">{{ ui.empty('알림이 없습니다.') }}</td></tr>{% endfor %}
   </tbody>
 </table>
 </div>

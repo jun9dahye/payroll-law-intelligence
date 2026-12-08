@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ s.name }}{% endblock %}
+{% block content %}
+{% set t = res.totals %}
+<div class="page-title"><div><h1>{{ s.client.name }} · {{ s.name }}</h1>
+  <div class="sub">{{ s.year }}년 · 반영 법령 {{ res['items']|length }}건 · 대상 {{ res.headcount }}명
+    {% if res.basis == 'ACTUAL' %}<span class="badge-pill v-ok">실제 가명 명부</span>{% else %}<span class="badge-pill v-exp">대표 케이스 기반 추정</span>{% endif %}
+    · 원천세 {{ res.wht_method }} · 엔진 v{{ s.engine_version }} · {{ s.created_at[:16] }}</div></div>
+  <div class="d-flex gap-2 no-print">
+    <a href="{{ url_for('simulation.scenario_export', sid=s.id) }}" class="btn btn-sm btn-primary">Excel</a>
+    <a href="{{ url_for('simulation.scenario_print', sid=s.id) }}" target="_blank" class="btn btn-sm btn-outline-primary">PDF(인쇄)</a>
+    {% if others %}<form action="{{ url_for('simulation.compare') }}" class="d-flex gap-1"><input type="hidden" name="ids" value="{{ s.id }}">
+      <select name="ids" class="form-select form-select-sm">{% for o in others %}<option value="{{ o.id }}">{{ o.name }}</option>{% endfor %}</select><button class="btn btn-sm btn-outline-secondary text-nowrap">비교</button></form>{% endif %}
+  </div></div>
+{% if res['items']|selectattr('tentative')|list %}<div class="notice-box warn mb-3">미확정(입법예고·심의 중) 또는 승인 전 항목이 포함된 <b>가정 시나리오</b>입니다. 실제 급여 기준표에는 반영되지 않습니다.</div>{% endif %}
+
+<div class="row g-3 mb-3">
+  {% for k, lbl in [('employer_cost','연 인건비'),('employer_burden','연 기업 4대보험'),('employee_burden','연 근로자 부담'),('net_pay','연 실수령액')] %}
+  <div class="col-md-3"><div class="card kpi {{ 'teal' if loop.index is even }} p-3"><div class="lbl">{{ lbl }} 증감</div><div class="num">{{ t[k].delta|signed }}</div>
+    <div class="small text-muted">{{ t[k].before|won }} → {{ t[k].after|won }}{% if t[k].pct is not none %} ({{ '%+.2f'|format(t[k].pct) }}%){% endif %}</div></div></div>
+  {% endfor %}
+</div>
+
+<div class="card mb-3"><div class="card-header">반영 법령 · 적용 시점</div>
+<table class="table mb-0"><thead><tr><th>법령 변경 항목</th><th>기준값</th><th>시행일</th><th>반영 시작</th><th>적용 개월</th><th>상태</th></tr></thead><tbody>
+{% for it in res['items'] %}<tr><td>{{ it.label }}</td><td class="text-nowrap">{{ it.before or '-' }} → <b>{{ it.after or '-' }}</b> <small class="text-muted">{{ it.key or '계산 키 없음' }}</small></td>
+  <td>{{ it.effective_on or '-' }}</td><td>{{ (it.start_month ~ '월') if it.start_month else '해당 연도 미적용' }}</td><td>{{ it.months_applied }}개월</td>
+  <td>{% if it.tentative %}<span class="badge-pill tentative">미확정·가정</span>{% else %}<span class="badge-pill v-ok">확정</span>{% endif %} <small>{{ it.stage }}</small></td></tr>{% endfor %}
+</tbody></table></div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7"><div class="card"><div class="card-header">3개 기준 비교 (월: 현재 ERP · 연: 법정 개정 전/후, 가중 합계)</div>
+    <div class="table-responsive"><table class="table mb-0"><thead><tr><th>항목</th><th class="text-end">현재 ERP 설정(월)</th><th class="text-end">개정 전 법정(연)</th><th class="text-end">개정 후 법정(연)</th><th class="text-end">연 증감</th><th>변경 사유</th></tr></thead><tbody>
+    {% for k, lbl in FIELDS %}<tr><td class="fw-bold">{{ lbl }}</td><td class="text-end">{{ erp_totals[k]|won }}</td><td class="text-end">{{ t[k].before|won }}</td><td class="text-end">{{ t[k].after|won }}</td>
+      <td class="text-end">{{ t[k].delta|signed }}{% if t[k].pct is not none %}<div class="small text-muted">{{ '%+.2f'|format(t[k].pct) }}%</div>{% endif %}</td>
+      <td class="small">{{ t[k].reasons|join(' / ') or '변화 없음' }}</td></tr>{% endfor %}
+    </tbody></table></div></div></div>
+  <div class="col-lg-5">
+    <div class="card p-3 mb-3"><canvas id="monthly" height="190"></canvas></div>
+    <div class="card p-3"><h6>법령별 기여도 (연 인건비)</h6>
+      <table class="table table-soft mb-0"><tbody>{% for c in res.contributions %}<tr><td>{{ c.label }}</td><td class="text-end">{{ c.annual_delta|signed }}</td></tr>{% endfor %}
+      {% if res.contributions|length > 1 %}<tr><td>복수 적용 상호작용<div class="small text-muted">개별 합과 동시 적용 결과의 차이(보험 상한·세율 구간 등)</div></td><td class="text-end">{{ res.interaction|signed }}</td></tr>{% endif %}
+      <tr class="fw-bold"><td>합계</td><td class="text-end">{{ t.employer_cost.delta|signed }}</td></tr></tbody></table></div>
+  </div>
+</div>
+
+<div class="card mb-3"><div class="card-header">그룹별 영향</div>
+  <div class="row g-0">{% for g, lbl in GROUPS.items() %}<div class="col-md-3 p-2"><h6 class="small fw-bold">{{ lbl }}별</h6>
+    <table class="table table-soft mb-0"><thead><tr><th>{{ lbl }}</th><th class="text-end">인원</th><th class="text-end">연 증감</th></tr></thead><tbody>
+    {% for key, v in res.groups.get(g, {}).items() %}<tr><td>{{ key }}</td><td class="text-end">{{ v.headcount }}</td><td class="text-end">{{ v.annual_delta|signed }}</td></tr>{% endfor %}</tbody></table></div>{% endfor %}</div></div>
+
+<div class="card mb-3"><div class="card-header">{{ '직원별' if res.basis == 'ACTUAL' else '대표 케이스별' }} 결과 <small class="text-muted fw-normal">행을 누르면 계산 근거</small></div>
+  <div class="table-responsive"><table class="table mb-0"><thead><tr><th>대상</th><th>직급</th><th>고용형태</th><th>사업장</th><th class="text-end">총지급 전→후</th><th class="text-end">실수령 증감</th><th class="text-end">기업 부담 증감(월)</th><th class="text-end">연 인건비 증감</th></tr></thead><tbody>
+  {% for p in res.persons %}<tr class="calc-basis" data-bs-toggle="modal" data-bs-target="#basis" data-idx="{{ loop.index0 }}">
+    <td>{{ p.label }}{% if p.weight != 1 %} <small class="text-muted">×{{ p.weight }}</small>{% endif %}{% if p.demo %} <span class="badge-pill mock">데모</span>{% endif %}{% if p.raised_base %}<div class="small text-danger">기본급 +{{ p.raised_base|won }}(최저임금)</div>{% endif %}</td>
+    <td>{{ p.group.grade }}</td><td>{{ p.group.employment_type }}</td><td>{{ p.group.site }}</td>
+    <td class="text-end">{{ p.before.gross|won }} → {{ p.after.gross|won }}</td><td class="text-end">{{ p.delta.net_pay|signed }}</td><td class="text-end">{{ p.delta.employer_burden|signed }}</td><td class="text-end">{{ p.annual_employer_delta|signed }}</td></tr>
+  {% endfor %}</tbody></table></div></div>
+
+<div class="card"><div class="card-header"><a data-bs-toggle="collapse" href="#rates">적용 기준표 · 출처 ▾</a></div>
+  <div id="rates" class="collapse"><table class="table table-soft mb-0"><thead><tr><th>기준</th><th>현재 ERP</th><th>개정 전</th><th>개정 후</th><th>기준표 적용일</th><th>출처</th></tr></thead><tbody>
+  {% for k, v in res.rates_before.items() %}{% set src = res.rate_sources.get(k, {}) %}<tr class="{{ 'fw-bold' if v != res.rates_after.get(k) }}"><td>{{ k|keylabel }} <small class="text-muted">{{ k }}</small></td><td>{{ res.rates_erp.get(k) }}</td><td>{{ v }}</td><td>{{ res.rates_after.get(k) }}</td>
+    <td>{{ src.valid_from or '-' }}</td><td class="small">{% if src.source_url %}<a href="{{ src.source_url }}" target="_blank" rel="noopener">출처 ↗</a>{% else %}<span class="text-muted">변경 항목 값</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  <ul class="small text-muted m-2">{% for n in res.notes %}<li>{{ n }}</li>{% endfor %}</ul></div></div>
+
+{% if current_user.role != 'VIEWER' %}<form method="post" action="{{ url_for('simulation.rename', sid=s.id) }}" class="d-flex gap-2 mt-3 no-print" style="max-width:420px">{{ ui.csrf() }}
+  <input name="name" class="form-control form-control-sm" value="{{ s.name }}"><button class="btn btn-sm btn-outline-secondary text-nowrap">이름 변경</button></form>{% endif %}
+
+<div class="modal fade" id="basis" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="basisTitle">계산 근거</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body"><div class="row"><div class="col-md-6"><h6>개정 전</h6><table class="table table-soft trace" id="tb"></table></div><div class="col-md-6"><h6>개정 후</h6><table class="table table-soft trace" id="ta"></table></div></div>
+  <div class="small text-muted">4대보험 10원 미만 절사 · 국민연금 기준소득월액 상·하한 · 건강보험 보험료 상·하한(등록 시) · 소득세 {{ res.wht_method }}</div></div></div></div></div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const persons = {{ res.persons|tojson }};
+const monthly = {{ res.monthly|tojson }};
+function rows(tr){ return tr.map(t=>`<tr><td>${t[0]}</td><td class="text-muted">${t[1]}</td><td class="text-end">${Number(t[2]).toLocaleString()}</td></tr>`).join(''); }
+document.getElementById('basis').addEventListener('show.bs.modal', e => {
+  const p = persons[+e.relatedTarget.dataset.idx];
+  document.getElementById('basisTitle').innerText = '계산 근거 · ' + p.label;
+  document.getElementById('tb').innerHTML = rows(p.before.trace);
+  document.getElementById('ta').innerHTML = rows(p.after.trace);
+});
+if (window.Chart) new Chart(document.getElementById('monthly'), {type:'bar',
+  data:{labels:monthly.map(m=>m.month+'월'), datasets:[
+    {type:'line', label:'개정 후 인건비', data:monthly.map(m=>m.after), borderColor:'#F26F30', backgroundColor:'#F26F30', yAxisID:'y'},
+    {type:'line', label:'개정 전 인건비', data:monthly.map(m=>m.before), borderColor:'#268096', backgroundColor:'#268096', borderDash:[4,4], yAxisID:'y'},
+    {label:'월 증감', data:monthly.map(m=>m.delta), backgroundColor:'rgba(242,111,48,.25)', yAxisID:'y1'}]},
+  options:{plugins:{title:{display:true,text:'월별 인건비 (가중 합계, 원)'}}, scales:{y:{position:'left'}, y1:{position:'right', grid:{drawOnChartArea:false}}}}});
+</script>
+{% endblock %}

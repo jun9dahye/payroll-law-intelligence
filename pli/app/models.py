@@ -1,4 +1,4 @@
-"""PLI 데이터 모델 (SQLite).
+"""PLI 데이터 모델 (SQLite / Supabase PostgreSQL).
 
 금액은 INTEGER(원), 요율·값은 TEXT(Decimal 문자열)로 저장한다.
 """
@@ -80,10 +80,16 @@ class ClientAssignment(db.Model):
 # ---------------------------------------------------------------- 법령
 LAW_STAGES = {
     "PREANNOUNCE": "입법예고",
-    "PASSED": "국회통과",
-    "PROMULGATED": "공포",
-    "EFFECTIVE": "시행",
+    "DELIBERATION": "개정안 심의 중",
+    "PASSED": "국회 의결",
+    "PROMULGATED": "공포 확정",
+    "EFFECTIVE": "시행 중",
+    "REPEALED": "폐지·철회",
 }
+CONFIRMED_STAGES = ("PROMULGATED", "EFFECTIVE")
+DISPLAY_STAGES = {"PREANNOUNCE": "입법예고", "DELIBERATION": "개정안 심의 중", "PASSED": "국회 의결",
+                  "PROMULGATED": "공포 확정", "SCHEDULED": "시행 예정", "EFFECTIVE": "시행 중",
+                  "REPEALED": "폐지·철회"}
 DOMAINS = {
     "PAYROLL": "급여",
     "WHT": "원천세",
@@ -113,6 +119,8 @@ class LawAmendment(TimestampMixin, JsonMixin, db.Model):
     title = db.Column(db.String(200), nullable=False)
     promulgation_no = db.Column(db.String(40))
     stage = db.Column(db.String(12), nullable=False, default="PROMULGATED")
+    law_key = db.Column(db.String(160))  # 중복 판정 키 (법령ID/공포번호 등)
+    stage_changed_at = db.Column(db.String(19))
     promulgated_on = db.Column(db.String(10))
     effective_on = db.Column(db.String(10))
     reason = db.Column(db.Text)
@@ -139,11 +147,20 @@ class LawAmendment(TimestampMixin, JsonMixin, db.Model):
 
     @property
     def is_confirmed(self):
-        return self.stage in ("PROMULGATED", "EFFECTIVE")
+        return self.stage in CONFIRMED_STAGES
+
+    @property
+    def display_stage(self):
+        """화면 표시용 6단계: 공포 확정 + 시행일 미도래 = 시행 예정."""
+        if self.stage == "PROMULGATED" and self.effective_on and self.effective_on > datetime.now().date().isoformat():
+            return "SCHEDULED"
+        if self.stage == "PROMULGATED" and self.effective_on and self.effective_on <= datetime.now().date().isoformat():
+            return "EFFECTIVE"
+        return self.stage
 
     @property
     def stage_label(self):
-        return LAW_STAGES.get(self.stage, self.stage)
+        return DISPLAY_STAGES.get(self.display_stage, LAW_STAGES.get(self.stage, self.stage))
 
     @property
     def domain_list(self):
@@ -215,6 +232,8 @@ class Client(TimestampMixin, JsonMixin, db.Model):
     notes = db.Column(db.Text)
     version_no = db.Column(db.Integer, default=1, nullable=False)
     is_active = db.Column(db.Integer, default=1)
+    profile_json = db.Column(db.Text)  # 세부 프로필(고용형태·임금체계·사업장·일정 등)
+    close_day = db.Column(db.Integer)  # 급여 마감일(매월)
     assignments = db.relationship("ClientAssignment", back_populates="client", cascade="all, delete-orphan")
     pay_items = db.relationship("PayItem", back_populates="client", cascade="all, delete-orphan",
                                 order_by="PayItem.id")
@@ -229,6 +248,14 @@ class Client(TimestampMixin, JsonMixin, db.Model):
     def work_type_list(self):
         return [w for w in (self.work_types or "").split(",") if w]
 
+    @property
+    def profile(self):
+        return self._load(self.profile_json)
+
+    @property
+    def sites(self):
+        return self.profile.get("sites") or []
+
     def setting(self, key):
         for s in self.erp_settings:
             if s.setting_key == key:
@@ -239,7 +266,8 @@ class Client(TimestampMixin, JsonMixin, db.Model):
         return {
             "client": {c: getattr(self, c) for c in (
                 "code", "name", "size_band", "headcount", "industry", "work_types",
-                "pay_day", "pay_period_rule", "erp_product", "erp_version", "notes")},
+                "pay_day", "pay_period_rule", "erp_product", "erp_version", "notes", "close_day")},
+            "profile": self.profile,
             "pay_items": [p.to_dict() for p in self.pay_items],
             "rules": [{"rule_type": r.rule_type, "content_text": r.content_text, "params": r.params}
                       for r in self.rules],
@@ -284,6 +312,7 @@ class PayItem(TimestampMixin, db.Model):
     is_taxable = db.Column(db.Integer, default=1)
     nontax_code = db.Column(db.String(20), default="")
     in_ordinary_wage = db.Column(db.Integer, default=1)
+    in_min_wage = db.Column(db.Integer, default=1)  # 최저임금 산입 여부 (통상임금과 별도 기준)
     pay_condition = db.Column(db.String(200))  # 예: 재직자 지급, 근무일수 조건
     formula = db.Column(db.String(200))
     client = db.relationship("Client", back_populates="pay_items")
@@ -291,7 +320,7 @@ class PayItem(TimestampMixin, db.Model):
     def to_dict(self):
         return {k: getattr(self, k) for k in (
             "code", "name", "category", "amount", "amount_rule", "is_taxable", "nontax_code",
-            "in_ordinary_wage", "pay_condition", "formula")}
+            "in_ordinary_wage", "in_min_wage", "pay_condition", "formula")}
 
 
 RULE_TYPES = {
@@ -355,7 +384,7 @@ class ImportJob(TimestampMixin, JsonMixin, db.Model):
     __tablename__ = "import_jobs"
     id = db.Column(db.Integer, primary_key=True)
     client_id = db.Column(db.Integer, db.ForeignKey("clients.id"), nullable=False)
-    kind = db.Column(db.String(6))  # XLSX / PDF
+    kind = db.Column(db.String(6))  # XLSX / PDF / DOCX / IMAGE
     filename = db.Column(db.String(200))
     masked_text = db.Column(db.Text)
     mask_count = db.Column(db.Integer, default=0)
@@ -375,8 +404,18 @@ VERDICTS = {
     "CHANGE_RECOMMENDED": "변경 권고",
     "COMPLIANT": "기존 설정 적합",
     "NOT_APPLICABLE": "적용 대상 아님",
-    "NEEDS_EXPERT": "정보 부족·전문가 검토",
+    "NEEDS_EXPERT": "전문가 검토 필요",
+    "INSUFFICIENT_INFO": "고객사 정보 부족·판단 불가",
 }
+# 화면 분류(5단계): 판정 + 시행일 임박도
+IMPACT_CATEGORIES = {
+    "IMMEDIATE": "즉시 조치 필요",
+    "BEFORE_EFFECTIVE": "시행일 이전 조치 필요",
+    "EXPERT": "전문가 검토 필요",
+    "NONE": "영향 없음",
+    "INSUFFICIENT": "정보 부족·판단 불가",
+}
+IMMEDIATE_DAYS = 30
 
 
 class ImpactResult(TimestampMixin, JsonMixin, db.Model):
@@ -399,6 +438,11 @@ class ImpactResult(TimestampMixin, JsonMixin, db.Model):
     citation_ids = db.Column(db.Text, nullable=False)  # JSON list of article ids
     needs_expert = db.Column(db.Integer, default=0)
     is_tentative = db.Column(db.Integer, default=0)  # 미확정 법령 기반
+    stale = db.Column(db.Integer, default=0)  # 재검토 대상
+    stale_reason = db.Column(db.String(300))
+    affected_headcount = db.Column(db.Integer)  # 영향 인원 (basis 참고)
+    headcount_basis = db.Column(db.String(10))  # ACTUAL(명부) / ESTIMATE(대표 케이스) / UNKNOWN
+    cost_delta_monthly = db.Column(db.Integer)  # 기업 인건비 월 증감(규칙 엔진)
     created_by = db.Column(db.Integer, db.ForeignKey("users.id"))
     client = db.relationship("Client")
     change_item = db.relationship("LawChangeItem")
@@ -415,6 +459,26 @@ class ImpactResult(TimestampMixin, JsonMixin, db.Model):
     @property
     def affected_list(self):
         return self._load(self.affected_pay_items, [])
+
+    @property
+    def category(self):
+        v = self.verdict
+        if v in ("COMPLIANT", "NOT_APPLICABLE"):
+            return "NONE"
+        if v == "INSUFFICIENT_INFO":
+            return "INSUFFICIENT"
+        if v == "NEEDS_EXPERT":
+            return "EXPERT"
+        due = self.first_pay_date or self.change_item.effective_on
+        if v == "CHANGE_REQUIRED" and due:
+            left = (datetime.fromisoformat(due).date() - datetime.now().date()).days
+            if left <= IMMEDIATE_DAYS:
+                return "IMMEDIATE"
+        return "BEFORE_EFFECTIVE"
+
+    @property
+    def category_label(self):
+        return IMPACT_CATEGORIES[self.category]
 
 
 class Simulation(TimestampMixin, JsonMixin, db.Model):
@@ -438,12 +502,17 @@ class Simulation(TimestampMixin, JsonMixin, db.Model):
         return self._load(self.result_json)
 
 
-ACTION_STATUSES = {
-    "UNREVIEWED": "미검토",
+ACTION_STATUSES = {  # 코드는 기존 값 유지(데이터 보존), 표시명·단계 확장
+    "UNREVIEWED": "미착수",
+    "ANALYZING": "분석 중",
+    "REVIEW_REQUESTED": "검토 요청",
     "IN_REVIEW": "검토 중",
-    "CHANGE_REQUESTED": "변경 요청",
-    "APPLIED": "적용 완료",
-    "VERIFIED": "검수 완료",
+    "REVISION_REQUESTED": "수정 요청",
+    "APPROVED": "승인 완료",
+    "CLIENT_NOTIFIED": "고객사 안내 완료",
+    "CHANGE_REQUESTED": "ERP 반영 중",
+    "APPLIED": "반영 검증 중",
+    "VERIFIED": "최종 완료",
 }
 VERIFY_CHECKLIST = [
     ("erp_applied", "ERP 설정값 반영 확인"),
@@ -500,6 +569,11 @@ DOC_TYPES = {
     "RULE_REVIEW": "급여 규정 변경 검토안",
     "CHECKLIST": "Payroll 담당자 업무 체크리스트",
     "COMPARE": "개정 전후 비교표",
+    "SIM_REPORT": "급여 시뮬레이션 보고서",
+    "ANNUAL_COST": "연간 인건비 증감 보고서",
+    "ERP_VERIFY": "ERP 변경 검증 보고서",
+    "INTERNAL": "내부 검토 보고서",
+    "COMPLETION": "고객사 조치 완료 보고서",
 }
 DOC_STATUSES = {"DRAFT": "초안", "REQUESTED": "검토 요청", "APPROVED": "승인", "SENT": "발송 완료"}
 
@@ -575,7 +649,7 @@ class AiAnalysis(db.Model):
 
 
 class AuditLog(db.Model):
-    """INSERT ONLY. UPDATE/DELETE 는 SQLite 트리거로 차단한다."""
+    """INSERT ONLY. UPDATE/DELETE 는 DB 트리거로 차단한다(SQLite·PostgreSQL)."""
     __tablename__ = "audit_logs"
     id = db.Column(db.Integer, primary_key=True)
     actor_id = db.Column(db.Integer, db.ForeignKey("users.id"))
@@ -608,21 +682,55 @@ class AppMeta(db.Model):
     value = db.Column(db.String(200))
 
 
-# ---------------------------------------------------------------- SQLite 전용 DDL
+from .models_ext import *  # noqa: E402,F401,F403  (2차 고도화 테이블)
+
+# ---------------------------------------------------------------- DB 엔진별 추가 DDL
+# create_all 로 만들 수 없는 객체: 감사 로그 INSERT ONLY 트리거, RAG 키워드 색인.
 SQLITE_DDL = [
-    # 감사 로그 변경·삭제 금지
     """CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit_logs
        BEGIN SELECT RAISE(ABORT, 'audit_logs is insert-only'); END;""",
     """CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit_logs
        BEGIN SELECT RAISE(ABORT, 'audit_logs is insert-only'); END;""",
-    # RAG 키워드 색인 (FTS5)
+    # RAG 키워드 색인 (FTS5 · BM25)
     """CREATE VIRTUAL TABLE IF NOT EXISTS rag_fts USING fts5(
          text, article_ref UNINDEXED, source_type UNINDEXED, source_id UNINDEXED,
          tokenize='unicode61')""",
 ]
 
+POSTGRES_DDL = [
+    """CREATE OR REPLACE FUNCTION audit_logs_insert_only() RETURNS trigger
+       LANGUAGE plpgsql SET search_path = '' AS $$
+       BEGIN RAISE EXCEPTION 'audit_logs is insert-only'; END; $$""",
+    "DROP TRIGGER IF EXISTS audit_no_update_delete ON audit_logs",
+    """CREATE TRIGGER audit_no_update_delete BEFORE UPDATE OR DELETE ON audit_logs
+       FOR EACH ROW EXECUTE FUNCTION audit_logs_insert_only()""",
+    "DROP TRIGGER IF EXISTS audit_no_truncate ON audit_logs",
+    """CREATE TRIGGER audit_no_truncate BEFORE TRUNCATE ON audit_logs
+       FOR EACH STATEMENT EXECUTE FUNCTION audit_logs_insert_only()""",
+    # RAG 키워드 색인 (PostgreSQL 전문 검색, simple 사전 = 공백 단위 토큰)
+    """CREATE TABLE IF NOT EXISTS rag_fts (
+         id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+         text text NOT NULL, article_ref varchar(80), source_type varchar(20) NOT NULL, source_id varchar(40) NOT NULL,
+         tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', text)) STORED)""",
+    "CREATE INDEX IF NOT EXISTS rag_fts_tsv_idx ON rag_fts USING gin (tsv)",
+    "CREATE INDEX IF NOT EXISTS rag_fts_source_idx ON rag_fts (source_type, source_id)",
+]
 
-def install_sqlite_extras():
-    for ddl in SQLITE_DDL:
+
+def extra_ddl(dialect_name):
+    return {"sqlite": SQLITE_DDL, "postgresql": POSTGRES_DDL}.get(dialect_name, [])
+
+
+def install_db_extras(force=False):
+    """트리거·RAG 색인을 만든다. PostgreSQL 은 이미 설치돼 있으면(마이그레이션 적용됨) 건너뛴다."""
+    dialect = db.engine.dialect.name
+    if dialect == "postgresql":
+        if not force and db.session.execute(text("SELECT to_regclass('rag_fts')")).scalar():
+            return
+    for ddl in extra_ddl(dialect):
         db.session.execute(text(ddl))
+    if dialect == "postgresql":
+        # 정책 없는 RLS = Supabase anon/authenticated 접근 차단 (앱은 소유자 계정으로 접속)
+        for name in [t.name for t in db.metadata.sorted_tables] + ["rag_fts"]:
+            db.session.execute(text(f'ALTER TABLE "{name}" ENABLE ROW LEVEL SECURITY'))
     db.session.commit()

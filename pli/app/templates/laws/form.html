@@ -4,7 +4,7 @@
 {% block content %}
 <div class="page-title"><div><h1>개정 법령 {{ '수정' if am.id else '등록' }}</h1><div class="sub">공식 출처 URL·기관은 필수입니다. 조문은 조/항 단위로 개정 전·후를 나눠 입력하세요.</div></div></div>
 <form method="post" class="card p-4">
-  {{ ui.csrf() }}
+  {{ ui.csrf() }}{% if candidate %}<input type="hidden" name="candidate_id" value="{{ candidate.id }}"><div class="notice-box teal mb-3">수집 후보 <b>{{ candidate.title }}</b>에서 등록합니다. 조문 원문은 공식 출처에서 확인해 입력하세요.</div>{% endif %}
   <div class="row g-3">
     <div class="col-md-5"><label class="form-label">법령명 (수집 대상)</label>
       <input name="law_name" class="form-control" list="srcs" value="{{ am.source.law_name if am.source else '' }}" placeholder="예: 소득세법 시행령">
@@ -13,7 +13,7 @@
       <select name="law_type" class="form-select">{% for t in ['법률','시행령','시행규칙','고시','행정해석'] %}<option {{ 'selected' if am.source and am.source.law_type == t }}>{{ t }}</option>{% endfor %}</select></div>
     <div class="col-md-5"><label class="form-label">개정 건명 *</label><input name="title" class="form-control" required value="{{ am.title or '' }}"></div>
     <div class="col-md-3"><label class="form-label">진행 상태 *</label>
-      <select name="stage" class="form-select">{% for k, v in M.LAW_STAGES.items() %}<option value="{{ k }}" {{ 'selected' if am.stage == k }}>{{ v }}{{ ' (미확정)' if k in ('PREANNOUNCE','PASSED') }}</option>{% endfor %}</select></div>
+      <select name="stage" class="form-select">{% for k, v in M.LAW_STAGES.items() %}<option value="{{ k }}" {{ 'selected' if am.stage == k }}>{{ v }}{{ ' (미확정)' if k not in M.CONFIRMED_STAGES }}</option>{% endfor %}</select>{% if am.id %}<input name="stage_note" class="form-control form-control-sm mt-1" placeholder="상태·시행일 변경 사유(이력에 기록)">{% endif %}</div>
     <div class="col-md-3"><label class="form-label">공포번호</label><input name="promulgation_no" class="form-control" value="{{ am.promulgation_no or '' }}"></div>
     <div class="col-md-3"><label class="form-label">공포일</label><input type="date" name="promulgated_on" class="form-control" value="{{ am.promulgated_on or '' }}"></div>
     <div class="col-md-3"><label class="form-label">시행일</label><input type="date" name="effective_on" class="form-control" value="{{ am.effective_on or '' }}"></div>

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}알림 수신 설정{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>알림 수신 설정</h1><div class="sub">끈 유형의 알림은 생성되지 않습니다. 기본값은 모두 받기입니다.</div></div>
+  <a href="{{ url_for('auth.notifications') }}" class="btn btn-sm btn-outline-secondary">← 알림</a></div>
+<form method="post" class="card p-3" style="max-width:520px">{{ ui.csrf() }}
+  {% for k, v in NOTIFY_TYPES.items() %}
+  <label class="d-flex justify-content-between border-bottom py-2"><span>{{ v }}</span>
+    <input type="checkbox" class="form-check-input" name="types" value="{{ k }}" {{ 'checked' if prefs.get(k, 1) }}></label>
+  {% endfor %}
+  <button class="btn btn-primary btn-sm mt-3">저장</button>
+</form>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}통합 검색{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>통합 검색{% if q %} · “{{ q }}”{% endif %}</h1><div class="sub">{{ total }}건 · 내 권한 범위의 고객사 자료만 표시</div></div></div>
+<div class="row g-3">
+  <div class="col-lg-9">
+    {% if not q %}{{ ui.empty('상단 검색창에 법령명·조문 단어·고객사명·문서 제목을 입력하세요.') }}{% elif not total %}{{ ui.empty('검색 결과가 없습니다.') }}{% endif %}
+    {% for key, label in [('laws','법령'),('articles','조문 본문'),('items','변경 항목'),('clients','고객사'),('actions','조치'),('docs','문서'),('comms','커뮤니케이션')] %}
+    {% if res[key] %}<div class="card mb-2"><div class="card-header">{{ label }} <small class="text-muted">{{ res[key]|length }}</small></div><ul class="list-unstyled p-2 mb-0">
+      {% for x in res[key] %}<li class="mb-1">
+        {% if key == 'laws' %}<a href="{{ url_for('laws.detail', aid=x.id) }}">{{ x.title }}</a> {{ ui.stage(x) }}
+        {% elif key == 'articles' %}<a href="{{ url_for('laws.detail', aid=x.amendment_id) }}">{{ x.amendment.title }} {{ x.article_ref }}</a><div class="small text-muted">{{ (x.text_after or x.text_before)[:140] }}</div>
+        {% elif key == 'items' %}<a href="{{ url_for('laws.detail', aid=x.amendment_id) }}">{{ x.description }}</a> <small class="text-muted">{{ x.amendment.title }}</small>
+        {% elif key == 'clients' %}<a href="{{ url_for('clients.detail', cid=x.id) }}">{{ x.name }}</a> <small class="text-muted">{{ x.industry }}</small>
+        {% elif key == 'actions' %}<a href="{{ url_for('actions.detail', aid=x.id) }}">{{ x.client.name }} · {{ x.impact.change_item.description }}</a> {{ ui.status(x.status) }}
+        {% elif key == 'docs' %}<a href="{{ url_for('reports.edit', did=x.id) }}">{{ x.title }}</a>
+        {% else %}<a href="{{ url_for('comms.detail', cid=x.id) }}">{{ x.subject }}</a> <small class="text-muted">{{ x.client.name }}</small>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="col-lg-3">
+    <div class="card p-2 mb-2"><h6 class="small fw-bold">★ 즐겨찾기</h6>{% for t, l in favs %}<div class="small"><a href="{{ l }}">{{ t }}</a></div>{% else %}<div class="small text-muted">법령·고객사 화면의 ☆ 로 추가</div>{% endfor %}</div>
+    <div class="card p-2"><h6 class="small fw-bold">최근 본 항목</h6>{% for t, l in recent %}<div class="small"><a href="{{ l }}">{{ t }}</a></div>{% else %}<div class="small text-muted">없음</div>{% endfor %}</div>
+  </div>
+</div>
+{% endblock %}

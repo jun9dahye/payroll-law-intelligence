@@ -2,10 +2,21 @@
 {% import "_macros.html" as ui with context %}
 {% block title %}AI 영향 분석{% endblock %}
 {% block content %}
-<div class="page-title"><div><h1>AI 영향 분석</h1><div class="sub">개정 변경 항목 × 고객사 급여 규정·ERP 설정 비교 (1차 규칙 매칭, 2차 AI 보조)</div></div></div>
+<div class="page-title"><div><h1>AI 영향 분석</h1><div class="sub">개정 변경 항목 × 고객사 급여 규정·ERP 설정 비교 (1차 규칙 매칭, 2차 AI 보조) · 금액은 계산 엔진 산출</div></div>
+  {% if stale_n and current_user.role != 'VIEWER' %}<form method="post" action="{{ url_for('impact.rerun_stale') }}" data-loading="재분석 중…" data-confirm="재검토 대상 {{ stale_n }}건을 최신 법령·고객사 정보로 다시 분석합니다. 이전 결과는 이력으로 보존됩니다.">{{ ui.csrf() }}
+    <button class="btn btn-sm btn-primary">재검토 대상 {{ stale_n }}건 재분석</button></form>{% endif %}</div>
+
+<div class="row g-2 mb-3">
+  {% for k, v in CATEGORIES.items() %}
+  <div class="col"><a href="{{ url_for('impact.index', category=k) }}" class="card p-2 text-decoration-none kpi {{ 'red' if k == 'IMMEDIATE' else ('teal' if k == 'NONE' else '') }} {{ 'border border-2' if category == k }}">
+    <div class="lbl">{{ v }}</div><div class="num" style="font-size:22px">{{ counts[k] }}</div></a></div>
+  {% endfor %}
+  <div class="col"><a href="{{ url_for('impact.index', stale=1) }}" class="card p-2 text-decoration-none kpi red"><div class="lbl">재검토 필요</div><div class="num" style="font-size:22px">{{ stale_n }}</div></a></div>
+</div>
 
 {% if current_user.role != 'VIEWER' %}
-<form method="post" action="{{ url_for('impact.run') }}" class="card p-3 mb-3">{{ ui.csrf() }}
+<details class="card p-3 mb-3"><summary class="fw-bold" style="cursor:pointer;color:var(--et-teal)">영향 분석 실행</summary>
+<form method="post" action="{{ url_for('impact.run') }}" class="mt-2" data-loading="영향 분석 중…">{{ ui.csrf() }}
   <div class="row g-3">
     <div class="col-lg-7"><label class="form-label fw-bold">변경 항목 선택</label>
       <div style="max-height:220px;overflow:auto" class="border rounded p-2">
@@ -18,9 +29,9 @@
     <div class="col-lg-3"><label class="form-label fw-bold">고객사 (비우면 전체)</label>
       <select name="client_ids" multiple class="form-select" size="8">{% for c in clients %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
     <div class="col-lg-2 d-flex flex-column justify-content-end"><button class="btn btn-primary w-100 py-2">영향 분석 실행</button>
-      <small class="text-muted mt-2">초안(승인 전) 항목도 분석은 되며 결과에 '예정'으로 표시됩니다.</small></div>
+      <small class="text-muted mt-2">초안(승인 전) 항목·미확정 법령은 '예정'으로 표시됩니다.</small></div>
   </div>
-</form>
+</form></details>
 {% endif %}
 
 <div class="card mb-3">
@@ -30,28 +41,36 @@
     <thead><tr><th>고객사</th>{% for it in items %}<th class="rot" title="{{ it.amendment.title }}">{{ it.description }}<div style="font-weight:400;opacity:.8">{{ it.effective_on }}</div></th>{% endfor %}</tr></thead>
     <tbody>{% for c in clients %}<tr><td class="fw-bold text-nowrap">{{ c.name }}</td>
       {% for it in items %}{% set r = cell.get((c.id, it.id)) %}
-      <td class="cell">{% if r %}<a href="{{ url_for('impact.detail', rid=r.id) }}" class="{{ r.verdict|vclass }}">{{ r.verdict_label }}{{ ' *' if r.is_tentative }}</a>{% else %}<span class="text-muted">·</span>{% endif %}</td>{% endfor %}
+      <td class="cell">{% if r %}<a href="{{ url_for('impact.detail', rid=r.id) }}" class="{{ r.verdict|vclass }}" title="{{ r.category_label }}{{ ' · 재검토 필요: ' ~ r.stale_reason if r.stale }}">{{ r.verdict_label }}{{ ' *' if r.is_tentative }}{{ ' ⟳' if r.stale }}</a>{% else %}<span class="text-muted">·</span>{% endif %}</td>{% endfor %}
     </tr>{% endfor %}</tbody>
   </table></div>
-  <div class="small text-muted p-2">* 미확정 법령 또는 검토자 승인 전 항목 기반의 예정 결과</div>
+  <div class="small text-muted p-2">* 미확정 법령 또는 검토자 승인 전 항목 기반의 예정 결과 · ⟳ 법령·고객사·분석 변경으로 재검토 필요</div>
 </div>
 
 <div class="card">
-  <div class="card-header d-flex justify-content-between align-items-center"><span>분석 결과 목록</span>
-    <form class="m-0"><select name="verdict" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">판정 전체</option>{% for k, v in VERDICTS.items() %}<option value="{{ k }}" {{ 'selected' if verdict == k }}>{{ v }}</option>{% endfor %}</select></form></div>
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2"><span>분석 결과 목록 <small class="text-muted fw-normal">{{ page.total }}건</small></span>
+    <form class="m-0 d-flex gap-2">
+      <select name="client" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">고객사 전체</option>{% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if client == c.id|string }}>{{ c.name }}</option>{% endfor %}</select>
+      <select name="category" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">분류 전체</option>{% for k, v in CATEGORIES.items() %}<option value="{{ k }}" {{ 'selected' if category == k }}>{{ v }}</option>{% endfor %}</select>
+      <select name="verdict" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">판정 전체</option>{% for k, v in VERDICTS.items() %}<option value="{{ k }}" {{ 'selected' if verdict == k }}>{{ v }}</option>{% endfor %}</select>
+      <select name="sort" class="form-select form-select-sm" onchange="this.form.submit()">{% for k, v in [('priority','우선순위'),('effective','시행일'),('cost','인건비 증가'),('client','고객사')] %}<option value="{{ k }}" {{ 'selected' if sort == k }}>{{ v }}순</option>{% endfor %}</select>
+      {% if request.args.get('stale') %}<input type="hidden" name="stale" value="1">{% endif %}
+    </form></div>
   <div class="table-responsive">
   <table class="table mb-0">
-    <thead><tr><th>우선</th><th>고객사</th><th>변경 항목 · 근거</th><th>현재값</th><th>개정 기준</th><th>판정</th><th>권장 조치</th><th>첫 반영 급여</th></tr></thead>
+    <thead><tr><th>우선</th><th>고객사</th><th>변경 항목 · 근거</th><th>현재값</th><th>개정 기준</th><th>판정 · 분류</th><th class="text-end">영향 인원</th><th class="text-end">월 인건비 변화</th><th>첫 반영 급여</th></tr></thead>
     <tbody>
     {% for r in results %}
     <tr><td>{{ ui.pri(r.priority) }}</td><td class="text-nowrap">{{ r.client.name }}</td>
       <td><a href="{{ url_for('impact.detail', rid=r.id) }}">{{ r.change_item.description }}</a><div class="small text-muted">{{ r.change_item.amendment.title }} {{ r.change_item.article.article_ref }}</div></td>
       <td class="text-nowrap">{{ r.current_value or '-' }}</td><td class="text-nowrap fw-bold">{{ r.required_value or '-' }}</td>
-      <td>{{ ui.verdict(r.verdict) }}{% if r.is_tentative %} <span class="badge-pill tentative">예정</span>{% endif %}{% if r.match_method == 'AI' %} <span class="badge-pill v-ok">AI</span>{% endif %}</td>
-      <td class="small">{{ r.recommended_setting or r.action_summary or '-' }}</td>
+      <td>{{ ui.verdict(r.verdict) }} {{ ui.category(r) }}{% if r.is_tentative %} <span class="badge-pill tentative">예정</span>{% endif %}{% if r.match_method == 'AI' %} <span class="badge-pill v-ok">AI</span>{% endif %} {{ ui.stale(r) }}</td>
+      <td class="text-end text-nowrap">{% if r.affected_headcount is not none %}{{ r.affected_headcount }}명<div class="small text-muted">{{ {'ACTUAL':'실제 명부','ESTIMATE':'추정(대표 케이스)'}.get(r.headcount_basis, '') }}</div>{% else %}<span class="small text-muted">정보 부족</span>{% endif %}</td>
+      <td class="text-end">{{ r.cost_delta_monthly|signed if r.cost_delta_monthly is not none else '-' }}</td>
       <td class="text-nowrap">{{ r.first_pay_month or '-' }}<div class="small text-muted">지급 {{ r.first_pay_date or '-' }}</div></td></tr>
-    {% else %}<tr><td colspan="8" class="text-center text-muted py-4">분석 결과가 없습니다.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="9">{{ ui.empty('조건에 맞는 분석 결과가 없습니다.') }}</td></tr>{% endfor %}
     </tbody>
   </table></div>
+  {{ ui.pager(page, 'impact.index') }}
 </div>
 {% endblock %}

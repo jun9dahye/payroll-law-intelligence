@@ -1,10 +1,10 @@
 from datetime import datetime, timedelta
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
 from ..extensions import db
-from ..models import Notification, User
+from ..models import NOTIFY_TYPES, Notification, NotificationPref, User
 from ..services.audit import log
 
 bp = Blueprint("auth", __name__)
@@ -23,7 +23,14 @@ def login():
             flash("로그인 5회 실패로 계정이 잠겼습니다. 15분 후 다시 시도하거나 관리자에게 문의하세요.", "danger")
             return render_template("login.html"), 423
         if user and user.is_active and user.check_password(pw):
+            if is_production() and _is_demo_password(pw):
+                log("LOGIN_BLOCKED", "user", user.id, after={"reason": "demo password in production"}, actor_id=user.id)
+                db.session.commit()
+                flash("운영 환경에서는 개발용 공통 비밀번호로 로그인할 수 없습니다. 관리자에게 비밀번호 재설정을 요청하세요.",
+                      "danger")
+                return render_template("login.html"), 403
             user.failed_login, user.locked_until = 0, None
+            session.permanent = True
             login_user(user)
             log("LOGIN", "user", user.id, actor_id=user.id)
             db.session.commit()
@@ -69,3 +76,33 @@ def read_all():
     Notification.query.filter_by(user_id=current_user.id, is_read=0).update({"is_read": 1})
     db.session.commit()
     return redirect(url_for("auth.notifications"))
+
+
+def is_production():
+    import os
+    return os.environ.get("PLI_ENV", "development").lower() == "production"
+
+
+def _is_demo_password(pw):
+    try:
+        from seeds.seed_data import DEMO_PASSWORD
+    except ImportError:
+        return False
+    return pw == DEMO_PASSWORD
+
+
+@bp.route("/notifications/prefs", methods=["GET", "POST"])
+@login_required
+def notification_prefs():
+    if request.method == "POST":
+        on = set(request.form.getlist("types"))
+        for t in NOTIFY_TYPES:
+            p = db.session.get(NotificationPref, (current_user.id, t)) or NotificationPref(user_id=current_user.id, type=t)
+            p.enabled = int(t in on)
+            db.session.add(p)
+        log("SETTINGS", "notification_prefs", current_user.id, after={"enabled": sorted(on)})
+        db.session.commit()
+        flash("알림 수신 설정을 저장했습니다.", "success")
+        return redirect(url_for("auth.notification_prefs"))
+    prefs = {p.type: p.enabled for p in NotificationPref.query.filter_by(user_id=current_user.id)}
+    return render_template("notification_prefs.html", prefs=prefs, NOTIFY_TYPES=NOTIFY_TYPES)

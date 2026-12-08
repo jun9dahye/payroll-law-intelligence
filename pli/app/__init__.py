@@ -1,5 +1,6 @@
 """Payroll Law Intelligence (PLI) - Flask 애플리케이션 팩토리."""
 import os
+import sqlite3
 from datetime import date
 
 from dotenv import load_dotenv
@@ -14,15 +15,20 @@ load_dotenv()
 
 
 @event.listens_for(Engine, "connect")
-def _sqlite_pragmas(dbapi_conn, _record):
-    try:
+def _on_connect(dbapi_conn, _record):
+    if isinstance(dbapi_conn, sqlite3.Connection):
         cur = dbapi_conn.cursor()
         cur.execute("PRAGMA foreign_keys=ON")
         cur.execute("PRAGMA journal_mode=WAL")
         cur.execute("PRAGMA busy_timeout=5000")
         cur.close()
-    except Exception:  # 다른 DB 엔진일 때
-        pass
+    elif type(dbapi_conn).__module__.startswith("psycopg"):
+        # Supabase: 다른 앱과 테이블이 섞이지 않도록 전용 스키마(pli)를 기본 경로로 쓴다
+        schema = Config.DB_SCHEMA
+        cur = dbapi_conn.cursor()
+        cur.execute(f'SET search_path TO "{schema}", public')
+        cur.close()
+        dbapi_conn.commit()  # 풀 반환 시 rollback 으로 설정이 풀리지 않게 확정
 
 
 def create_app(config_object=Config):
@@ -52,9 +58,19 @@ def create_app(config_object=Config):
     register_filters(app)
 
     with app.app_context():
+        from sqlalchemy import inspect
+        from . import migrate
+        fresh = not inspect(db.engine).has_table("users")
         db.create_all()
-        if db.engine.dialect.name == "sqlite":
-            models.install_sqlite_extras()
+        migrate.run(fresh)
+        models.install_db_extras()
+        if not app.config.get("TESTING"):
+            from .services.jobs import recover
+            recover()
+            _guard_production(app)
+
+    from datetime import timedelta
+    app.permanent_session_lifetime = timedelta(hours=int(os.environ.get("PLI_SESSION_HOURS", "8")))
 
     @app.context_processor
     def inject_globals():
@@ -71,3 +87,12 @@ def create_app(config_object=Config):
         start_scheduler(app)
 
     return app
+
+
+def _guard_production(app):
+    """운영 환경(PLI_ENV=production) 기본값 사용 차단."""
+    if os.environ.get("PLI_ENV", "development").lower() != "production":
+        return
+    if app.config["SECRET_KEY"] in ("", "dev-only-secret-change-me"):
+        raise RuntimeError("운영 환경에서는 SECRET_KEY 를 반드시 설정해야 합니다(.env).")
+    app.config["SESSION_COOKIE_SECURE"] = True

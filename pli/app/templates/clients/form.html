@@ -15,6 +15,13 @@
     <div class="col-md-2"><label class="form-label">지급 기준</label><select name="pay_period_rule" class="form-select"><option {{ 'selected' if c.pay_period_rule == '당월' }}>당월</option><option {{ 'selected' if c.pay_period_rule == '익월' }}>익월</option></select></div>
     <div class="col-md-4"><label class="form-label">ERP 제품</label><input name="erp_product" class="form-control" value="{{ c.erp_product or '' }}"></div>
     <div class="col-md-4"><label class="form-label">ERP 버전</label><input name="erp_version" class="form-control" value="{{ c.erp_version or '' }}"></div>
+    <div class="col-md-2"><label class="form-label">급여 마감일</label><input type="number" min="1" max="31" name="close_day" class="form-control" value="{{ c.close_day or '' }}" placeholder="예: 20"></div>
+    <div class="col-12"><h6 class="mt-2 mb-0" style="color:var(--et-teal)">세부 프로필</h6><div class="small text-muted">영향 판정·시뮬레이션에 쓰입니다. 모르는 항목은 비워 두세요(임의 값 금지).</div></div>
+    {% for k, label, kind in PROFILE_FIELDS %}{% set v = c.profile.get(k) if c.profile_json else none %}
+    {% if kind == 'bool' %}<div class="col-md-3"><label class="form-check"><input type="checkbox" class="form-check-input" name="p_{{ k }}" value="1" {{ 'checked' if v }}> {{ label }}</label></div>
+    {% elif kind == 'list' %}<div class="col-md-6"><label class="form-label">{{ label }}</label><input name="p_{{ k }}" class="form-control" value="{{ (v or [])|join(', ') }}"></div>
+    {% else %}<div class="col-md-6"><label class="form-label">{{ label }}</label><input name="p_{{ k }}" class="form-control" value="{{ v or '' }}"></div>{% endif %}
+    {% endfor %}
     <div class="col-12"><label class="form-label">특이사항</label><textarea name="notes" class="form-control" rows="3">{{ c.notes or '' }}</textarea></div>
     {% if c.id %}<div class="col-12"><label class="form-label">변경 사유</label><input name="reason" class="form-control" placeholder="버전 이력에 남습니다"></div>{% endif %}
   </div>

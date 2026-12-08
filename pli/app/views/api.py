@@ -244,3 +244,20 @@ def dashboard_summary():
     return jsonify(new_count=s["new_count"], upcoming={k: len(v) for k, v in s["upcoming"].items()},
                    affected_clients=s["affected_clients"], change_required=s["change_required"],
                    overdue=len(s["overdue"]), by_client=s["by_client"], by_user=s["by_user"])
+
+
+# ---------------------------------------------------------------- ESRM 읽기 전용 내보내기 (연동 준비)
+@bp.route("/v1/esrm/impacts")
+def esrm_impacts():
+    import os
+    from ..services import esrm
+    if not os.environ.get("ESRM_API_KEY"):
+        return jsonify({"error": "ESRM 연동 준비 단계 — ESRM_API_KEY 미설정으로 비활성"}), 503
+    if not esrm.check_key(request.headers.get("X-API-Key", "")):
+        log("DENIED", "esrm_api", None, after={"path": request.path})
+        db.session.commit()
+        return jsonify({"error": "인증 실패"}), 401
+    data = esrm.export_impacts()
+    log("EXPORT", "esrm_api", None, after={"rows": len(data)})
+    db.session.commit()
+    return jsonify({"stage": "preparation", "count": len(data), "items": data})

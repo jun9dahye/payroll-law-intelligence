@@ -2,9 +2,11 @@ from flask import render_template
 
 
 def register_blueprints(app):
-    from . import actions, admin, api, auth, clients, dashboard, impact, laws, reports, simulation
+    from . import (actions, admin, api, auth, calendar, cases, chat, clients, comms, dashboard, erp, impact, kpi, laws,
+                   reports, search, simulation)
 
-    for m in (auth, dashboard, laws, clients, impact, simulation, reports, actions, admin, api):
+    for m in (auth, dashboard, laws, clients, impact, simulation, reports, actions, admin, api, calendar, cases, chat,
+              comms, erp, kpi, search):
         app.register_blueprint(m.bp)
 
     @app.errorhandler(403)

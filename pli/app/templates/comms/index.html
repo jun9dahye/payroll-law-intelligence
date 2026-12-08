@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}고객 커뮤니케이션{% endblock %}
+{% block content %}
+<div class="page-title"><div><h1>고객 커뮤니케이션</h1><div class="sub">안내 메일 초안 작성 → 검토 → 승인 → 복사 후 담당자가 직접 발송 → 회신·후속 기록. <b>메일 연동이 없어 시스템이 메일을 발송하지 않습니다.</b></div></div></div>
+{% if current_user.role != 'VIEWER' %}
+<form method="post" action="{{ url_for('comms.new') }}" class="card p-3 mb-3">{{ ui.csrf() }}
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3"><label class="form-label">고객사</label><select name="client_id" class="form-select form-select-sm">{% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if f.get('client') == c.id|string }}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div class="col-md-4"><label class="form-label">관련 법령</label><select name="amendment_id" class="form-select form-select-sm"><option value="">(없음)</option>{% for a in amendments %}<option value="{{ a.id }}">{{ a.title }}</option>{% endfor %}</select></div>
+    <div class="col-md-2"><label class="form-label">안내 예정일</label><input type="date" name="planned_on" class="form-control form-control-sm"></div>
+    <div class="col-md-3"><button class="btn btn-sm btn-primary w-100">안내 메일 초안 만들기</button></div>
+  </div></form>
+{% endif %}
+<form class="card p-2 mb-2 d-flex flex-row gap-2">
+  <select name="client" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()"><option value="">고객사 전체</option>{% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if f.get('client') == c.id|string }}>{{ c.name }}</option>{% endfor %}</select>
+  <select name="status" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()"><option value="">상태 전체</option>{% for k, v in STATUSES.items() %}<option value="{{ k }}" {{ 'selected' if f.get('status') == k }}>{{ v }}</option>{% endfor %}</select>
+  <select name="reply" class="form-select form-select-sm" style="width:auto" onchange="this.form.submit()"><option value="">회신 전체</option>{% for k, v in REPLIES.items() %}<option value="{{ k }}" {{ 'selected' if f.get('reply') == k }}>{{ v }}</option>{% endfor %}</select></form>
+<div class="card"><table class="table mb-0"><thead><tr><th>#</th><th>고객사</th><th>제목</th><th>상태</th><th>예정일</th><th>발송 기록</th><th>회신</th><th>작성</th></tr></thead><tbody>
+{% for cm in rows %}<tr><td>{{ cm.id }}</td><td>{{ cm.client.name }}</td><td><a href="{{ url_for('comms.detail', cid=cm.id) }}">{{ cm.subject }}</a></td>
+  <td><span class="badge-pill {{ {'DRAFT':'v-na','REQUESTED':'v-exp','APPROVED':'v-ok','SENT_MANUAL':'s-ver','REJECTED':'v-req'}.get(cm.status) }}">{{ cm.status_label }}</span></td>
+  <td>{{ cm.planned_on or '-' }}</td><td>{{ cm.sent_on or '-' }}</td><td>{{ REPLIES.get(cm.reply_status) }}</td><td class="small">{{ cm.creator.name if cm.creator else '' }} {{ cm.created_at[:10] }}</td></tr>
+{% else %}<tr><td colspan="8">{{ ui.empty('커뮤니케이션 이력이 없습니다.') }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

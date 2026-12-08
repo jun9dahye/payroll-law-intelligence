@@ -16,6 +16,8 @@ def app():
     app = create_app(TestConfig)
     with app.app_context():
         run()
+        from seeds.demo_v2 import run_v2
+        run_v2(verbose=False)
         yield app
         db.session.remove()
 

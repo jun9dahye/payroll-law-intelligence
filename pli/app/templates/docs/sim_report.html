@@ -1,0 +1,15 @@
+{% set title = "급여 시뮬레이션 보고서" %}{% include "docs/_head.html" %}
+{% set t = res.totals %}
+<h2>1. 시뮬레이션 개요</h2>
+<table><tr><th>시나리오</th><td>{{ scen.name }} ({{ scen.year }}년)</td><th>대상 인원</th><td>{{ res.headcount }}명 · {{ '실제 가명 명부' if res.basis == 'ACTUAL' else '대표 케이스 기반 추정' }}</td></tr>
+<tr><th>계산 방식</th><td colspan="3">규칙 기반 계산 엔진 v{{ scen.engine_version }} · 소득세 {{ res.wht_method }} · 생성 {{ scen.created_at[:10] }}</td></tr></table>
+<h2>2. 반영 법령</h2>
+<table><tr><th>항목</th><th>기준값</th><th>시행일</th><th>적용 개월</th><th>확정 여부</th></tr>
+{% for it in res['items'] %}<tr><td>{{ it.label }}</td><td>{{ it.before or '-' }} → {{ it.after or '-' }}</td><td>{{ it.effective_on }}</td><td>{{ it.months_applied }}</td><td>{{ '미확정(가정)' if it.tentative else '확정' }}</td></tr>{% endfor %}</table>
+<h2>3. 1인당·전체 영향 (월, 완전 적용 기준)</h2>
+<table><tr><th>대상</th><th>총지급 전→후</th><th>근로자 부담 증감</th><th>실수령 증감</th><th>기업 부담 증감</th></tr>
+{% for p in res.persons[:30] %}<tr><td>{{ p.label }}{{ ' ×' ~ p.weight if p.weight != 1 }}</td><td>{{ p.before.gross|won }} → {{ p.after.gross|won }}</td><td>{{ p.delta.employee_burden|signed }}</td><td>{{ p.delta.net_pay|signed }}</td><td>{{ p.delta.employer_burden|signed }}</td></tr>{% endfor %}</table>
+<h2>4. 연간 합계</h2>
+<table><tr><th>항목</th><th>개정 전</th><th>개정 후</th><th>증감</th></tr>
+{% for k, lbl in FIELDS %}<tr><td>{{ lbl }}</td><td>{{ t[k].before|won }}</td><td>{{ t[k].after|won }}</td><td>{{ t[k].delta|signed }}</td></tr>{% endfor %}</table>
+<p style="font-size:11px;color:#777">{{ res.notes|join(' · ') }}. {{ disclaimer }}</p>

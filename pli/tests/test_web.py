@@ -67,11 +67,22 @@ def test_action_workflow_with_checklist_and_self_verify_block(as_user):
     a = (ActionItem.query.join(ImpactResult).filter(ActionItem.client_id == c1.id,
                                                     ImpactResult.verdict == "CHANGE_REQUIRED").first())
     c = as_user("consult1")
-    for to in ("IN_REVIEW", "CHANGE_REQUESTED", "APPLIED"):
+    for to in ("ANALYZING", "REVIEW_REQUESTED"):
+        c.post(f"/actions/{a.id}/transition", data={"to": to, "comment": "진행"})
+    c.post(f"/actions/{a.id}/transition", data={"to": "IN_REVIEW"})  # 검토 착수는 검토자만
+    db.session.refresh(a)
+    assert a.status == "REVIEW_REQUESTED"
+    c = as_user("review1")
+    for to in ("IN_REVIEW", "APPROVED"):
+        c.post(f"/actions/{a.id}/transition", data={"to": to, "comment": "검토"})
+    db.session.refresh(a)
+    assert a.status == "APPROVED"
+    c = as_user("consult1")
+    for to in ("CLIENT_NOTIFIED", "CHANGE_REQUESTED", "APPLIED"):
         c.post(f"/actions/{a.id}/transition", data={"to": to, "comment": "진행"})
     db.session.refresh(a)
     assert a.status == "APPLIED"
-    c.post(f"/actions/{a.id}/transition", data={"to": "VERIFIED"})  # 컨설턴트는 검수 불가
+    c.post(f"/actions/{a.id}/transition", data={"to": "VERIFIED"})  # 컨설턴트는 최종 완료 불가
     db.session.refresh(a)
     assert a.status == "APPLIED"
     c = as_user("review1")
@@ -81,10 +92,22 @@ def test_action_workflow_with_checklist_and_self_verify_block(as_user):
     c.post(f"/actions/{a.id}/transition", data={"to": "VERIFIED", "erp_applied": "1", "test_payroll": "1",
                                                  "client_notified": "1"})
     db.session.refresh(a)
-    assert a.status == "VERIFIED" and len(a.logs) == 4
+    assert a.status == "VERIFIED" and len(a.logs) == 8
     c.post(f"/actions/{a.id}/transition", data={"to": "APPLIED"})  # 되돌릴 때 사유 필수
     db.session.refresh(a)
     assert a.status == "VERIFIED"
+
+
+def test_self_approval_blocked(as_user):
+    a = ActionItem.query.join(ImpactResult).filter(ImpactResult.verdict == "CHANGE_REQUIRED").first()
+    c = as_user("review1")
+    for to in ("ANALYZING", "REVIEW_REQUESTED", "IN_REVIEW", "APPROVED"):
+        c.post(f"/actions/{a.id}/transition", data={"to": to, "comment": "x"})
+    db.session.refresh(a)
+    assert a.status == "IN_REVIEW"  # 검토 요청자 본인 승인 금지
+    c.post(f"/actions/{a.id}/transition", data={"to": "REVISION_REQUESTED"})  # 사유 없으면 불가
+    db.session.refresh(a)
+    assert a.status == "IN_REVIEW"
 
 
 def test_documents_generation_and_erp_request_block(as_user):

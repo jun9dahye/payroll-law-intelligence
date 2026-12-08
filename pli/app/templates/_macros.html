@@ -5,7 +5,7 @@
 {%- endmacro %}
 
 {% macro stage(am) -%}
-<span class="badge-pill st-{{ am.stage }}">{{ am.stage_label }}</span>
+<span class="badge-pill st-{{ am.display_stage }}">{{ am.stage_label }}</span>
 {%- if not am.is_confirmed %} <span class="badge-pill tentative">확정 아님</span>{% endif %}
 {%- endmacro %}
 
@@ -21,4 +21,24 @@
 {% if s == 'CONFIRMED' %}<span class="badge-pill v-ok">확정</span>
 {% elif s == 'REJECTED' %}<span class="badge-pill v-na">반려</span>
 {% else %}<span class="badge-pill v-exp">초안·승인 대기</span>{% endif %}
+{%- endmacro %}
+
+{% macro category(r) -%}
+<span class="badge-pill {{ r.category|cclass }}">{{ r.category_label }}</span>
+{%- endmacro %}
+
+{% macro stale(r) -%}
+{% if r.stale %}<span class="badge-pill stale" title="{{ r.stale_reason }}">재검토 필요</span>{% endif %}
+{%- endmacro %}
+
+{% macro mock(label='데모·연동 준비') -%}<span class="badge-pill mock">{{ label }}</span>{%- endmacro %}
+
+{% macro empty(msg, link=None, link_label=None) -%}
+<div class="empty">{{ msg }}{% if link %}<div class="mt-2"><a href="{{ link }}" class="btn btn-sm btn-outline-primary">{{ link_label }}</a></div>{% endif %}</div>
+{%- endmacro %}
+
+{% macro pager(p, endpoint) -%}
+{% if p.pages > 1 %}<nav class="p-2"><ul class="pagination pagination-sm mb-0 justify-content-center">
+{% for n in range(1, p.pages + 1) %}<li class="page-item {{ 'active' if n == p.page }}"><a class="page-link" href="{{ url_for(endpoint, **dict(request.args, page=n)) }}">{{ n }}</a></li>{% endfor %}
+</ul></nav>{% endif %}
 {%- endmacro %}

@@ -1,0 +1,14 @@
+{% set title = "내부 검토 보고서" %}{% include "docs/_head.html" %}
+<p><b>[내부용 — 고객사 발송 금지]</b></p>
+<h2>1. 법령 분석 요약</h2>
+{% if rep %}{% set eff = rep.effective %}
+<table><tr><th>분석 버전</th><td>v{{ rep.version_no }} · {{ 'Claude AI' if rep.provider == 'claude' else '오프라인 규칙(실제 AI 아님)' }} · {{ rep.created_at[:10] }}</td></tr>
+{% for k in ['key_changes','payroll_impact','erp_items','actions','expert_review'] %}{% set f = eff.get(k) or {} %}<tr><th>{{ {'key_changes':'핵심 변경','payroll_impact':'급여 영향','erp_items':'ERP 변경 항목','actions':'조치사항','expert_review':'전문가 검토'}[k] }}</th><td>{{ f.text or '-' }}{{ ' [판단 보류]' if f.status == 'HOLD' }}</td></tr>{% endfor %}</table>
+{% else %}<p>구조화 분석 보고서가 아직 없습니다.</p>{% endif %}
+<h2>2. 영향 판정 및 처리 현황</h2>
+<table><tr><th>변경 항목</th><th>판정</th><th>영향 인원</th><th>월 인건비</th><th>재검토</th><th>조치 상태</th><th>담당</th></tr>
+{% for i in impacts %}{% set a = acts|selectattr('impact_result_id','equalto',i.id)|first %}<tr><td>{{ i.change_item.description }}</td><td>{{ i.verdict_label }}</td>
+<td>{{ (i.affected_headcount ~ '명' ~ (' (추정)' if i.headcount_basis == 'ESTIMATE' else '')) if i.affected_headcount is not none else '정보 부족' }}</td><td>{{ i.cost_delta_monthly|signed if i.cost_delta_monthly is not none else '-' }}</td>
+<td>{{ '필요' if i.stale else '-' }}</td><td>{{ a.status_label if a else '-' }}</td><td>{{ a.assignee.name if a and a.assignee else '-' }}</td></tr>{% endfor %}</table>
+<h2>3. 검토 의견</h2><p>(검토자 작성)</p>
+<p style="font-size:11px;color:#777">{{ disclaimer }}</p>

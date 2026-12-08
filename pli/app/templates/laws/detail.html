@@ -6,13 +6,18 @@
 <div class="page-title">
   <div><h1>{{ am.title }}</h1>
     <div class="sub">{{ ui.stage(am) }} · 공포 {{ am.promulgated_on or '-' }} · <b>시행 {{ am.effective_on or '-' }}</b> · 출처 <a href="{{ am.source_url }}" target="_blank" rel="noopener">{{ am.source_org }} ↗</a></div></div>
-  {% if editor %}<div class="d-flex gap-2">
+  <div class="d-flex gap-2 flex-wrap justify-content-end">
+    <form method="post" action="{{ url_for('laws.favorite', aid=am.id) }}">{{ ui.csrf() }}<button class="btn btn-sm btn-outline-secondary" title="즐겨찾기">{{ '★' if fav else '☆' }}</button></form>
+    <div class="btn-group"><a href="{{ url_for('laws.download', aid=am.id, fmt='txt') }}" class="btn btn-sm btn-outline-secondary">원문 TXT</a><a href="{{ url_for('laws.download', aid=am.id, fmt='docx') }}" class="btn btn-sm btn-outline-secondary">Word</a></div>
+  {% if editor %}
     <a href="{{ url_for('laws.edit', aid=am.id) }}" class="btn btn-sm btn-outline-secondary">수정</a>
+    <form method="post" action="{{ url_for('laws.create_report', aid=am.id) }}" data-loading="구조화 분석 중…">{{ ui.csrf() }}
+      <button class="btn btn-sm btn-outline-primary">16개 항목 분석</button></form>
     <form method="post" action="{{ url_for('laws.analyze', aid=am.id) }}" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').innerText='분석 중…'">{{ ui.csrf() }}
-      <button class="btn btn-sm btn-primary">AI 분석 실행 <small>({{ 'Claude' if provider == 'claude' else '오프라인 규칙' }})</small></button></form>
-  </div>{% endif %}
+      <button class="btn btn-sm btn-primary">변경 항목 추출 <small>({{ 'Claude AI' if provider == 'claude' else '오프라인 규칙 · 실제 AI 아님' }})</small></button></form>
+  {% endif %}</div>
 </div>
-{% if not am.is_confirmed %}<div class="notice-box warn mb-3"><b>확정되지 않은 법령입니다({{ am.stage_label }}).</b> 영향 분석 결과는 '예정'으로 표시되고, ERP 변경 요청서는 만들 수 없습니다.</div>{% endif %}
+{% if not applicable %}<div class="notice-box warn mb-3"><b>확정되지 않은 법령입니다({{ am.stage_label }}).</b> 실제 급여 계산 기준에는 적용하지 않습니다. 영향 분석·시뮬레이션은 '예정(가정)'으로만 표시되고, ERP 변경 요청서는 만들 수 없습니다.</div>{% endif %}
 
 <div class="row g-3">
   <div class="col-lg-4">
@@ -27,7 +32,27 @@
         <dt class="col-4">예외</dt><dd class="col-8">{{ am.exceptions or '-' }}</dd>
         <dt class="col-4">경과조치</dt><dd class="col-8">{{ am.transitional or '-' }}</dd>
         <dt class="col-4">수집 방식</dt><dd class="col-8">{{ '자동(Open API)' if am.collect_method == 'API' else '수동 등록' }}</dd>
+        {% if am.law_key %}<dt class="col-4">중복 키</dt><dd class="col-8 text-muted">{{ am.law_key }}</dd>{% endif %}
       </dl>
+    </div>
+    <div class="card p-3 mt-3"><h6>진행 상태 이력</h6>
+      <ul class="timeline">{% for h in history %}<li><b>{{ M.LAW_STAGES.get(h.to_stage, h.to_stage) }}</b>{% if h.from_stage %} <small class="text-muted">← {{ M.LAW_STAGES.get(h.from_stage, h.from_stage) }}</small>{% endif %}
+        {% if h.effective_before != h.effective_after and h.from_stage %}<div class="small">시행일 {{ h.effective_before or '-' }} → <b>{{ h.effective_after or '-' }}</b></div>{% endif %}
+        <div class="small text-muted">{{ h.created_at[:16] }} · {{ '자동 수집' if h.source == 'COLLECT' else '담당자' }}{% if h.note %} · {{ h.note }}{% endif %}</div></li>
+      {% else %}<li class="text-muted">이력이 없습니다(기존 등록 건).</li>{% endfor %}</ul>
+      {% if editor %}<details class="mt-2"><summary class="small fw-bold" style="color:var(--et-teal);cursor:pointer">진행 상태·시행일 변경</summary>
+        <form method="post" action="{{ url_for('laws.stage', aid=am.id) }}" class="mt-2">{{ ui.csrf() }}
+          <select name="stage" class="form-select form-select-sm mb-1">{% for k, v in M.LAW_STAGES.items() %}<option value="{{ k }}" {{ 'selected' if am.stage == k }}>{{ v }}</option>{% endfor %}</select>
+          <input type="date" name="effective_on" class="form-control form-control-sm mb-1" value="{{ am.effective_on or '' }}">
+          <input name="note" class="form-control form-control-sm mb-1" placeholder="변경 사유·근거(예: 관보 공포)">
+          <button class="btn btn-sm btn-secondary w-100" data-confirm="진행 상태를 바꾸면 관련 영향 분석이 재검토 대상으로 표시됩니다. 계속할까요?">이력으로 저장</button></form></details>{% endif %}
+    </div>
+    <div class="card p-3 mt-3"><h6>구조화 분석 (16개 항목)</h6>
+      {% if reports %}{% set r0 = reports[0] %}
+        <div class="small">최신 v{{ r0.version_no }} · {{ 'Claude AI' if r0.provider == 'claude' else '오프라인 규칙(실제 AI 아님)' }} · {{ r0.created_at[:16] }}</div>
+        {% if report_outdated %}<div class="badge-pill stale mt-1">분석 이후 법령이 바뀌었습니다 — 재분석 필요</div>{% endif %}
+        <ul class="small mt-2 mb-0">{% for r in reports %}<li><a href="{{ url_for('laws.report', rid=r.id) }}">v{{ r.version_no }}</a> {{ {'DRAFT':'초안','REVIEWED':'검토 완료','SUPERSEDED':'이전 버전'}.get(r.status) }}{% if r.edited_json %} · 수정됨{% endif %}</li>{% endfor %}</ul>
+      {% else %}<div class="small text-muted">아직 없습니다. '16개 항목 분석'을 실행하세요.</div>{% endif %}
     </div>
   </div>
   <div class="col-lg-8">
@@ -37,6 +62,7 @@
       <div class="fw-bold mt-2 mb-1" style="color:var(--et-teal)">{{ a.article_ref }}</div>
       <div class="row g-2"><div class="col-6"><div class="small text-muted">개정 전</div><div class="diff">{{ diffs[a.id][0]|safe or '(신설)' }}</div></div>
         <div class="col-6"><div class="small text-muted">개정 후</div><div class="diff">{{ diffs[a.id][1]|safe or '(삭제)' }}</div></div></div>
+      {% if nums[a.id] %}<div class="small mt-1"><b>수치 변경</b> {% for n in nums[a.id] %}<span class="badge-pill v-rec me-1">{{ n.kind }}: {{ n.before or '—' }} → {{ n.after or '—' }}</span>{% endfor %}</div>{% endif %}
       {% else %}<p class="text-muted">조문이 없습니다. '수정'에서 개정 전·후 조문을 입력하세요.</p>{% endfor %}
     </div>
   </div>

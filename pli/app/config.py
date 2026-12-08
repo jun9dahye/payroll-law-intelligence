@@ -4,17 +4,31 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _database_url():
+    """DATABASE_URL 이 없으면 로컬 SQLite. Supabase(PostgreSQL) URL 은 psycopg3 드라이버로 맞춘다."""
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        return f"sqlite:///{(BASE_DIR / 'instance' / 'pli.db').as_posix()}"
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-secret-change-me")
-    SQLALCHEMY_DATABASE_URI = os.environ.get(
-        "DATABASE_URL", f"sqlite:///{(BASE_DIR / 'instance' / 'pli.db').as_posix()}"
+    SQLALCHEMY_DATABASE_URI = _database_url()
+    DB_SCHEMA = os.environ.get("PLI_DB_SCHEMA", "pli")
+    SQLALCHEMY_ENGINE_OPTIONS = (
+        {"connect_args": {"timeout": 5}} if SQLALCHEMY_DATABASE_URI.startswith("sqlite")
+        else {"pool_pre_ping": True, "pool_recycle": 300, "pool_size": 5, "max_overflow": 5,
+              "connect_args": {"connect_timeout": 10, "sslmode": "require"}}
     )
-    SQLALCHEMY_ENGINE_OPTIONS = {"connect_args": {"timeout": 5}}
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     UPLOAD_DIR = BASE_DIR / "uploads"
     EXPORT_DIR = BASE_DIR / "exports"
     MAX_CONTENT_LENGTH = 20 * 1024 * 1024  # 20MB
-    ALLOWED_UPLOADS = {".xlsx", ".pdf"}
+    ALLOWED_UPLOADS = {".xlsx", ".pdf", ".docx", ".png", ".jpg", ".jpeg"}
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     WTF_CSRF_TIME_LIMIT = None

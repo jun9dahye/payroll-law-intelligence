@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import date
 
 from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request,
                    send_from_directory, url_for)
@@ -34,6 +35,11 @@ def index():
         rows = [a for a in rows if a.impact.verdict == f["verdict"]]
     if f.get("client"):
         rows = [a for a in rows if str(a.client_id) == f["client"]]
+    if f.get("overdue"):
+        today = date.today().isoformat()
+        rows = [a for a in rows if a.status != "VERIFIED" and a.due_on and a.due_on < today]
+    if f.get("status"):
+        rows = [a for a in rows if a.status == f["status"]]
     if not f.get("all"):
         rows = [a for a in rows if a.impact.verdict not in ("NOT_APPLICABLE", "COMPLIANT")]
     rows.sort(key=lambda a: ("HML".index(a.impact.priority or "M"), a.due_on or "9999"))

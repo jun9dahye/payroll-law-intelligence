@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}법령 수집 현황{% endblock %}
+{% block content %}
+{% set admin = current_user.role == 'ADMIN' %}
+<div class="page-title"><div><h1>법령 자동 모니터링</h1>
+  <div class="sub">마지막 실행 {% if last %}{{ last.started_at[:16] }} · {{ {'SUCCESS':'성공','FAILED':'실패','SKIPPED':'건너뜀','RUNNING':'실행 중'}.get(last.status) }}{% else %}없음{% endif %}
+    · 주기 {{ interval }}시간 · 스케줄러 {{ '켜짐' if scheduler_on else '꺼짐(PLI_SCHEDULER=1 로 활성화)' }}</div></div>
+  <div class="d-flex gap-2"><a href="{{ url_for('laws.index') }}" class="btn btn-sm btn-outline-secondary">← 법령 목록</a>
+  {% if admin %}<form method="post" action="{{ url_for('laws.run_collect') }}" data-loading="수집 중…">{{ ui.csrf() }}<button class="btn btn-sm btn-primary">지금 수집 실행</button></form>{% endif %}</div>
+</div>
+{% if not key_set %}<div class="notice-box warn mb-3"><b>국가법령정보 Open API 인증키(LAW_API_OC)가 설정되지 않았습니다.</b> API 채널은 실행 시 '건너뜀'으로 기록됩니다.
+  open.law.go.kr 에서 OC 를 발급받아 <code>.env</code> 의 <code>LAW_API_OC</code> 에 넣으면 자동 수집이 동작합니다. 그 전까지는 수동 등록으로 운영합니다.</div>{% endif %}
+
+<form method="post" action="{{ url_for('laws.collect_settings') }}" class="card mb-3">{{ ui.csrf() }}
+  <div class="card-header d-flex justify-content-between align-items-center"><span>수집 채널</span>
+    {% if admin %}<div class="d-flex gap-2 align-items-center"><label class="small text-nowrap">수집 주기(시간)</label>
+      <input type="number" name="interval_hours" min="1" max="168" value="{{ interval }}" class="form-control form-control-sm" style="width:90px">
+      <button class="btn btn-sm btn-secondary">설정 저장</button></div>{% endif %}</div>
+  <table class="table mb-0"><thead><tr><th>사용</th><th>채널</th><th>기관</th><th>방식</th><th>필요 설정</th><th>비고</th></tr></thead><tbody>
+  {% for s in sources %}<tr>
+    <td><input type="checkbox" name="enabled" value="{{ s.code }}" {{ 'checked' if s.is_enabled }} {{ 'disabled' if not admin }}></td>
+    <td class="fw-bold">{{ s.name }}<div class="small text-muted">{{ s.code }}</div></td><td>{{ s.org }}</td>
+    <td>{{ M.COLLECT_METHODS.get(s.method, s.method) }}</td>
+    <td>{% if s.needs_key %}<code>{{ s.needs_key }}</code> {{ '✔' if key_set else '미설정' }}{% else %}-{% endif %}</td>
+    <td class="small">{{ s.note or '' }}{% if s.url %} <a href="{{ s.url }}" target="_blank" rel="noopener">↗</a>{% endif %}</td></tr>
+  {% endfor %}</tbody></table></form>
+
+<div class="row g-3">
+  <div class="col-lg-7"><div class="card">
+    <div class="card-header d-flex justify-content-between"><span>실행 이력</span>
+      <div class="btn-group btn-group-sm">{% for k, v in [('', '전체'), ('SUCCESS','성공'), ('FAILED','실패'), ('SKIPPED','건너뜀')] %}<a href="{{ url_for('laws.monitor', status=k or None) }}" class="btn {{ 'btn-secondary' if (status or '') == k else 'btn-outline-secondary' }}">{{ v }}</a>{% endfor %}</div></div>
+    <div class="table-responsive"><table class="table mb-0"><thead><tr><th>#</th><th>시작</th><th>채널</th><th>방식</th><th>결과</th><th>신규/변경/중복</th><th>오류·사유</th><th></th></tr></thead><tbody>
+    {% for r in runs %}<tr>
+      <td>{{ r.id }}{% if r.retry_of %}<div class="small text-muted">↻#{{ r.retry_of }}</div>{% endif %}</td>
+      <td class="text-nowrap small">{{ r.started_at[5:16] }}</td><td class="small">{{ r.source_code }}</td>
+      <td class="small">{{ {'MANUAL':'수동','SCHEDULE':'예약','RETRY':'재시도'}.get(r.trigger, r.trigger) }}</td>
+      <td><span class="badge-pill {{ {'SUCCESS':'v-ok','FAILED':'v-req','SKIPPED':'v-na','RUNNING':'v-exp'}.get(r.status) }}">{{ {'SUCCESS':'성공','FAILED':'실패','SKIPPED':'건너뜀','RUNNING':'실행 중'}.get(r.status) }}</span></td>
+      <td class="text-nowrap">{{ r.new_count or 0 }} / {{ r.updated_count or 0 }} / {{ r.dup_count or 0 }}</td>
+      <td class="small" style="max-width:260px">{{ r.error or '' }}</td>
+      <td>{% if admin and r.status in ('FAILED','SKIPPED') %}<form method="post" action="{{ url_for('laws.retry_collect', run_id=r.id) }}">{{ ui.csrf() }}<button class="btn btn-sm btn-outline-primary">재시도</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="8">{{ ui.empty('실행 이력이 없습니다.') }}</td></tr>{% endfor %}</tbody></table></div></div></div>
+  <div class="col-lg-5"><div class="card">
+    <div class="card-header">수집 후보 (행정규칙·판례·RSS) — 담당자 확인 후 등록</div>
+    <table class="table mb-0"><tbody>
+    {% for c in cands %}<tr class="{{ 'text-muted' if c.status != 'NEW' }}">
+      <td><div class="fw-bold small">{{ c.title }}</div><div class="small text-muted">{{ c.source_code }} · {{ c.published_on or '' }} {{ c.summary or '' }}</div>
+        {% if c.url %}<a href="{{ c.url }}" class="small" target="_blank" rel="noopener">원문 ↗</a>{% endif %}</td>
+      <td class="text-nowrap">{% if c.status == 'NEW' and current_user.role != 'VIEWER' %}
+        <a href="{{ url_for('laws.new', candidate=c.id) }}" class="btn btn-sm btn-primary">등록</a>
+        <form method="post" action="{{ url_for('laws.ignore_candidate', cid=c.id) }}" class="d-inline">{{ ui.csrf() }}<button class="btn btn-sm btn-outline-secondary">제외</button></form>
+        {% elif c.status == 'REGISTERED' %}<a href="{{ url_for('laws.detail', aid=c.amendment_id) }}" class="small">등록됨</a>{% else %}<span class="small">제외</span>{% endif %}</td></tr>
+    {% else %}<tr><td>{{ ui.empty('수집 후보가 없습니다. API 키 설정 후 수집하면 여기에 표시됩니다.') }}</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% endblock %}

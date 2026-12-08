@@ -98,7 +98,50 @@ def parse_pdf(fileobj, user_id=None):
     reader = PdfReader(fileobj)
     raw = "\n".join((p.extract_text() or "") for p in reader.pages)
     if not raw.strip():
-        raise ValueError("PDF에서 텍스트를 추출하지 못했습니다(스캔 이미지 PDF는 OCR 필요).")
+        raise ValueError("PDF에서 텍스트를 추출하지 못했습니다. 스캔 이미지 PDF는 OCR 이 필요하며, "
+                         "OCR 엔진이 없으면 이미지(PNG/JPG) 업로드도 거부됩니다. 텍스트 PDF·Word·엑셀로 올리거나 직접 입력하세요.")
+    return parse_text(raw, user_id)
+
+
+def parse_docx(fileobj, user_id=None):
+    """Word(.docx) 급여규정: 본문 문단 + 표 셀 텍스트를 추출해 같은 추출 절차를 거친다."""
+    import docx
+    d = docx.Document(fileobj)
+    parts = [p.text for p in d.paragraphs if p.text.strip()]
+    for t in d.tables:
+        for row in t.rows:
+            parts.append(" | ".join(c.text.strip() for c in row.cells))
+    raw = "\n".join(parts)
+    if not raw.strip():
+        raise ValueError("Word 문서에서 텍스트를 찾지 못했습니다.")
+    return parse_text(raw, user_id)
+
+
+def ocr_available():
+    try:
+        import pytesseract
+        pytesseract.get_tesseract_version()
+        return True
+    except Exception:
+        return False
+
+
+def parse_image(fileobj, user_id=None):
+    """이미지 OCR. pytesseract + Tesseract(kor) 가 설치된 경우에만 동작한다. 없으면 솔직하게 거부한다."""
+    if not ocr_available():
+        raise ValueError("OCR 엔진(Tesseract)이 설치되어 있지 않아 이미지 문서를 읽을 수 없습니다. "
+                         "관리자가 Tesseract(한국어 데이터)와 pytesseract 를 설치하면 사용할 수 있습니다. "
+                         "지금은 텍스트 PDF·Word·엑셀로 올려 주세요.")
+    import pytesseract
+    from PIL import Image
+    raw = pytesseract.image_to_string(Image.open(fileobj), lang="kor+eng")
+    if not raw.strip():
+        raise ValueError("이미지에서 글자를 인식하지 못했습니다.")
+    return parse_text(raw, user_id)
+
+
+def parse_text(raw, user_id=None):
+    """문서 텍스트 → 개인정보 마스킹 → 항목 추출 초안(담당자 확인 전에는 고객사 설정에 반영되지 않음)."""
     masked, n = pii.mask(raw)
     out, provider, warn = ai.extract_client_info(masked, user_id)
     draft = {"pay_items": [], "settings": [], "provider": provider}
@@ -122,6 +165,10 @@ def save_version(client, user_id, reason):
     db.session.add(ClientProfileVersion(client_id=client.id, version_no=client.version_no,
                                         snapshot_json=json.dumps(client.snapshot(), ensure_ascii=False),
                                         changed_by=user_id, change_reason=reason))
+    if client.version_no > 1:  # 프로필이 바뀌면 이전 버전 기준 영향 분석은 재검토 대상
+        from .reanalysis import mark_client
+        db.session.flush()
+        mark_client(client, reason, user_id)
 
 
 def apply(job, selected_pay, selected_set, user_id):

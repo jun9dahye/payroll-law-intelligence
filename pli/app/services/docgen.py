@@ -49,7 +49,7 @@ def generate(doc_type, client, amendment, user_id=None):
     if doc_type == "ERP_REQUEST" and any(i.change_item.status != "CONFIRMED" for i in impacts
                                          if i.verdict in ("CHANGE_REQUIRED", "CHANGE_RECOMMENDED")):
         raise DocError("검토자 승인 전 변경 항목이 있어 ERP 변경 요청서를 만들 수 없습니다.")
-    need = [i for i in impacts if i.verdict in ("CHANGE_REQUIRED", "CHANGE_RECOMMENDED", "NEEDS_EXPERT")]
+    need = [i for i in impacts if i.verdict in ("CHANGE_REQUIRED", "CHANGE_RECOMMENDED", "NEEDS_EXPERT", "INSUFFICIENT_INFO")]
     fallback = (f"{amendment.title} 관련 개정사항을 안내드립니다. 귀사의 현재 급여 규정 및 ERP 설정과 비교한 결과, "
                 f"아래 표의 항목에 대해 확인 및 조치가 필요합니다. 세부 적용 방안은 담당 컨설턴트와 협의 후 확정됩니다."
                 if need else f"{amendment.title} 관련 개정사항을 검토한 결과, 귀사의 현재 설정으로 대응이 가능한 것으로 확인되었습니다.")
@@ -59,10 +59,36 @@ def generate(doc_type, client, amendment, user_id=None):
                f"고객사 업종: {client.industry}, 규모: {client.size_band}\n"
                + "\n".join(f"- {catalog.label(i.change_item.target_key)}: {i.verdict_label}" for i in impacts))
         paragraph = ai.draft_paragraph(ctx, fallback, user_id)
+    extra = _extra_context(doc_type, client, amendment, impacts)
     html = render_template(f"docs/{doc_type.lower()}.html", client=client, am=amendment, impacts=impacts,
-                           need=need, paragraph=paragraph, label=catalog.label, disclaimer=DISCLAIMER)
+                           need=need, paragraph=paragraph, label=catalog.label, disclaimer=DISCLAIMER, **extra)
     title = f"[{client.name}] {DOC_TYPES[doc_type]} - {amendment.title}"
     return title[:200], html
+
+
+def _extra_context(doc_type, client, amendment, impacts):
+    """신규 문서 유형용 데이터. 없으면 DocError(빈 보고서를 만들지 않음)."""
+    from ..models import (ActionItem, ErpVerification, LawAnalysisReport, SimScenario)
+    item_ids = {i.change_item_id for i in impacts}
+    if doc_type in ("SIM_REPORT", "ANNUAL_COST"):
+        scen = next((sc for sc in SimScenario.query.filter_by(client_id=client.id).order_by(SimScenario.id.desc())
+                     if item_ids & set(sc.item_ids)), None)
+        if not scen:
+            raise DocError("이 법령 항목이 포함된 저장 시뮬레이션 시나리오가 없습니다. 급여 시뮬레이션을 먼저 실행하세요.")
+        return {"scen": scen, "res": scen.result, "FIELDS": __import__("app.services.calc", fromlist=["x"]).COMPARE_FIELDS}
+    if doc_type == "ERP_VERIFY":
+        v = ErpVerification.query.filter_by(client_id=client.id).order_by(ErpVerification.id.desc()).first()
+        if not v:
+            raise DocError("ERP 반영 검증 결과가 없습니다. 'ERP 반영 검증'에서 파일을 먼저 검증하세요.")
+        return {"ver": v}
+    if doc_type in ("INTERNAL", "COMPLETION"):
+        acts = ActionItem.query.filter(ActionItem.impact_result_id.in_([i.id for i in impacts] or [-1])).all()
+        if doc_type == "COMPLETION" and not any(a.status == "VERIFIED" for a in acts):
+            raise DocError("최종 완료(검증 완료)된 조치가 없어 완료 보고서를 만들 수 없습니다.")
+        rep = (LawAnalysisReport.query.filter_by(amendment_id=amendment.id)
+               .order_by(LawAnalysisReport.version_no.desc()).first())
+        return {"acts": acts, "rep": rep}
+    return {}
 
 
 # ---------------------------------------------------------------- HTML → DOCX

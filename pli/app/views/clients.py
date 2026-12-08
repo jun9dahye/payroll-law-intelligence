@@ -16,6 +16,22 @@ from ..services.audit import log
 
 bp = Blueprint("clients", __name__, url_prefix="/clients")
 
+# 고객사 세부 프로필 (영향 판정·시뮬레이션·일정에 사용). 실제 개인정보는 넣지 않는다.
+PROFILE_FIELDS = [
+    ("sites", "사업장(쉼표 구분)", "list"),
+    ("wage_system", "임금 체계(호봉제·직무급·연봉제 등)", "text"),
+    ("inclusive_wage", "포괄임금제 운영", "bool"),
+    ("shift_work", "교대제 운영", "bool"),
+    ("night_work", "야간근로 발생", "bool"),
+    ("holiday_work", "휴일근로 발생", "bool"),
+    ("foreign_workers", "외국인 근로자 고용", "bool"),
+    ("daily_workers", "일용직 고용", "bool"),
+    ("part_time", "단시간 근로자 고용", "bool"),
+    ("severance_plan", "퇴직급여 제도(퇴직금·DB·DC)", "text"),
+    ("contact_name", "고객사 급여 담당자(가상·직함)", "text"),
+    ("contact_email", "고객사 담당 메일(데모는 가상 주소)", "text"),
+]
+
 
 @bp.route("/")
 @login_required
@@ -36,6 +52,17 @@ def _fill_client(c):
     c.pay_day = max(1, min(31, int(f.get("pay_day") or 25)))
     c.pay_period_rule = "익월" if f.get("pay_period_rule") == "익월" else "당월"
     c.erp_product, c.erp_version, c.notes = f.get("erp_product"), f.get("erp_version"), f.get("notes")
+    c.close_day = max(1, min(31, int(f.get("close_day")))) if (f.get("close_day") or "").isdigit() else None
+    prof = dict(c.profile)
+    for k, _label, kind in PROFILE_FIELDS:
+        v = (f.get(f"p_{k}") or "").strip()
+        if kind == "bool":
+            prof[k] = bool(f.get(f"p_{k}"))
+        elif kind == "list":
+            prof[k] = [x.strip() for x in v.replace("\n", ",").split(",") if x.strip()]
+        else:
+            prof[k] = v or None
+    c.profile_json = json.dumps(prof, ensure_ascii=False)
 
 
 @bp.route("/new", methods=["GET", "POST"])
@@ -60,7 +87,8 @@ def new():
         except ValueError as e:
             db.session.rollback()
             flash(str(e), "danger")
-    return render_template("clients/form.html", c=c, SIZE_BANDS=SIZE_BANDS, WORK_TYPES=WORK_TYPES)
+    return render_template("clients/form.html", c=c, SIZE_BANDS=SIZE_BANDS, WORK_TYPES=WORK_TYPES,
+                           PROFILE_FIELDS=PROFILE_FIELDS)
 
 
 @bp.route("/<int:cid>/edit", methods=["GET", "POST"])
@@ -79,7 +107,8 @@ def edit(cid):
         except ValueError as e:
             db.session.rollback()
             flash(str(e), "danger")
-    return render_template("clients/form.html", c=c, SIZE_BANDS=SIZE_BANDS, WORK_TYPES=WORK_TYPES)
+    return render_template("clients/form.html", c=c, SIZE_BANDS=SIZE_BANDS, WORK_TYPES=WORK_TYPES,
+                           PROFILE_FIELDS=PROFILE_FIELDS)
 
 
 @bp.route("/<int:cid>")
@@ -90,7 +119,15 @@ def detail(cid):
     versions = ClientProfileVersion.query.filter_by(client_id=cid).order_by(ClientProfileVersion.version_no.desc()).all()
     jobs = ImportJob.query.filter_by(client_id=cid).order_by(ImportJob.id.desc()).limit(10).all()
     from ..security import can_edit_client
-    return render_template("clients/detail.html", c=c, tab=tab, versions=versions, jobs=jobs,
+    from ..models import ClientEmployee, ImpactResult, SimScenario, UserFavorite
+    from .laws import remember_recent
+    remember_recent("client", cid)
+    roster = ClientEmployee.query.filter_by(client_id=cid).order_by(ClientEmployee.emp_code).all()
+    stale = ImpactResult.query.filter_by(client_id=cid, stale=1).count()
+    fav = UserFavorite.query.filter_by(user_id=current_user.id, kind="client", ref_id=cid).first() is not None
+    scenarios = SimScenario.query.filter_by(client_id=cid).order_by(SimScenario.id.desc()).limit(10).all()
+    return render_template("clients/detail.html", c=c, ocr=importer.ocr_available(), tab=tab, versions=versions, jobs=jobs, roster=roster,
+                           stale_count=stale, fav=fav, PROFILE_FIELDS=PROFILE_FIELDS, scenarios=scenarios,
                            can_edit=can_edit_client(current_user, cid), catalog=catalog.CATALOG,
                            NONTAX_CODES=NONTAX_CODES, PAY_CATEGORIES=PAY_CATEGORIES, RULE_TYPES=RULE_TYPES)
 
@@ -121,6 +158,7 @@ def save_pay_item(cid):
     p.nontax_code = f.get("nontax_code") if f.get("nontax_code") in NONTAX_CODES else ""
     p.is_taxable = int(not p.nontax_code or bool(f.get("is_taxable")))
     p.in_ordinary_wage = int(bool(f.get("in_ordinary_wage")))
+    p.in_min_wage = int(bool(f.get("in_min_wage")))
     p.pay_condition, p.formula, p.amount_rule = f.get("pay_condition"), f.get("formula"), f.get("amount_rule")
     if not pid:
         c.pay_items.append(p)
@@ -226,14 +264,13 @@ def template():
 @bp.route("/<int:cid>/import", methods=["POST"])
 @login_required
 def upload(cid):
+    from ..services.uploads import check_upload
     c = require_client(cid, edit=True)
     f = request.files.get("file")
-    if not f or not f.filename:
-        flash("파일을 선택하세요.", "danger")
-        return redirect(url_for("clients.detail", cid=cid, tab="import"))
-    ext = Path(f.filename).suffix.lower()
-    if ext not in current_app.config["ALLOWED_UPLOADS"]:
-        flash("xlsx 또는 pdf 파일만 올릴 수 있습니다.", "danger")
+    try:
+        ext = check_upload(f, current_app.config["ALLOWED_UPLOADS"])
+    except ValueError as e:
+        flash(str(e), "danger")
         return redirect(url_for("clients.detail", cid=cid, tab="import"))
     name = secure_filename(f.filename) or f"upload{ext}"
     path = current_app.config["UPLOAD_DIR"] / f"c{cid}_{name}"
@@ -246,10 +283,13 @@ def upload(cid):
                     flash(e, "warning")
                 job = importer.new_job(c, "XLSX", f.filename, draft, current_user.id)
             else:
-                masked, n, draft, warn = importer.parse_pdf(fh, current_user.id)
+                parser, kind = {".pdf": (importer.parse_pdf, "PDF"), ".docx": (importer.parse_docx, "DOCX"),
+                                ".png": (importer.parse_image, "IMAGE"), ".jpg": (importer.parse_image, "IMAGE"),
+                                ".jpeg": (importer.parse_image, "IMAGE")}[ext]
+                masked, n, draft, warn = parser(fh, current_user.id)
                 if warn:
                     flash(warn, "warning")
-                job = importer.new_job(c, "PDF", f.filename, draft, current_user.id, masked, n)
+                job = importer.new_job(c, kind, f.filename, draft, current_user.id, masked, n)
         db.session.flush()
         log("UPLOAD", "import_job", job.id, after={"file": f.filename})
         db.session.commit()
@@ -288,3 +328,66 @@ def version(cid, vno):
     v = ClientProfileVersion.query.filter_by(client_id=cid, version_no=vno).first_or_404()
     return render_template("clients/version.html", c=c, v=v,
                            snap=json.dumps(json.loads(v.snapshot_json), ensure_ascii=False, indent=2))
+
+
+# ---------------------------------------------------------------- 가명 명부 (시뮬레이션 실인원 기준)
+@bp.route("/roster-template.xlsx")
+@login_required
+def roster_template():
+    from ..services import roster
+    return send_file(roster.template_xlsx(), as_attachment=True, download_name="PLI_roster_template.xlsx")
+
+
+@bp.route("/<int:cid>/roster", methods=["POST"])
+@login_required
+def upload_roster(cid):
+    from ..services import roster
+    from ..services.uploads import check_upload
+    c = require_client(cid, edit=True)
+    f = request.files.get("file")
+    try:
+        check_upload(f, {".xlsx"})
+        rows, errors, warnings = roster.parse(f.stream)
+    except ValueError as e:
+        flash(str(e), "danger")
+        return redirect(url_for("clients.detail", cid=cid, tab="roster"))
+    for w in warnings:
+        flash(w, "warning")
+    if errors:
+        for e in errors[:10]:
+            flash(e, "danger")
+        flash(f"오류 {len(errors)}행이 있어 반영하지 않았습니다. 수정 후 다시 올리세요.", "danger")
+        return redirect(url_for("clients.detail", cid=cid, tab="roster"))
+    old = roster.replace(c, rows)
+    importer.save_version(c, current_user.id, f"가명 명부 업로드 {old}명 → {len(rows)}명")
+    log("UPLOAD", "client_roster", c.id, after={"rows": len(rows), "file": f.filename})
+    db.session.commit()
+    flash(f"명부 {len(rows)}명을 반영했습니다. 시뮬레이션·영향 인원이 '실제 명부' 기준으로 계산됩니다.", "success")
+    return redirect(url_for("clients.detail", cid=cid, tab="roster"))
+
+
+@bp.route("/<int:cid>/roster/clear", methods=["POST"])
+@login_required
+def clear_roster(cid):
+    from ..models import ClientEmployee
+    c = require_client(cid, edit=True)
+    n = ClientEmployee.query.filter_by(client_id=cid).delete()
+    importer.save_version(c, current_user.id, f"가명 명부 삭제({n}명)")
+    log("DELETE", "client_roster", c.id, after={"rows": n})
+    db.session.commit()
+    flash(f"명부 {n}명을 삭제했습니다. 이후 계산은 대표 케이스(추정) 기준입니다.", "info")
+    return redirect(url_for("clients.detail", cid=cid, tab="roster"))
+
+
+@bp.route("/<int:cid>/favorite", methods=["POST"])
+@login_required
+def favorite(cid):
+    from ..models import UserFavorite
+    require_client(cid)
+    f = UserFavorite.query.filter_by(user_id=current_user.id, kind="client", ref_id=cid).first()
+    if f:
+        db.session.delete(f)
+    else:
+        db.session.add(UserFavorite(user_id=current_user.id, kind="client", ref_id=cid))
+    db.session.commit()
+    return redirect(request.referrer or url_for("clients.detail", cid=cid))

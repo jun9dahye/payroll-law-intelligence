@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><title>{{ s.name }} · 시뮬레이션 보고서</title>
+<link href="{{ url_for('static', filename='css/etners.css') }}" rel="stylesheet">
+<style>body{background:#fff;padding:24px;font-family:"Noto Sans KR","Malgun Gothic",sans-serif;font-size:12px}table{width:100%;border-collapse:collapse;margin:8px 0}th{background:#268096;color:#fff;padding:5px;text-align:left}td{border-bottom:1px solid #ddd;padding:5px}.r{text-align:right}h1{font-size:18px;border-bottom:3px solid #F26F30;padding-bottom:6px}h2{font-size:14px;color:#268096;margin-top:16px}@media print{.np{display:none}}</style>
+</head><body>
+{% set t = res.totals %}
+<div class="np" style="text-align:right"><button onclick="window.print()">PDF로 저장 / 인쇄</button></div>
+<img src="{{ url_for('static', filename='img/ci/etners_logo.png') }}" alt="etners" style="height:20px">
+<h1>{{ s.client.name }} · {{ s.name }} ({{ s.year }}년)</h1>
+<div>대상 {{ res.headcount }}명 ({{ '실제 가명 명부' if res.basis == 'ACTUAL' else '대표 케이스 기반 추정' }}) · 원천세 {{ res.wht_method }} · 계산 엔진 v{{ s.engine_version }} · 생성 {{ s.created_at[:16] }}</div>
+{% if res['items']|selectattr('tentative')|list %}<p><b>※ 미확정 법령이 포함된 가정 시나리오입니다.</b></p>{% endif %}
+<h2>반영 법령</h2>
+<table><tr><th>항목</th><th>기준값</th><th>시행일</th><th>적용 개월</th><th>상태</th></tr>
+{% for it in res['items'] %}<tr><td>{{ it.label }}</td><td>{{ it.before or '-' }} → {{ it.after or '-' }}</td><td>{{ it.effective_on }}</td><td>{{ it.months_applied }}</td><td>{{ '미확정' if it.tentative else '확정' }}</td></tr>{% endfor %}</table>
+<h2>연간 영향 (3개 기준)</h2>
+<table><tr><th>항목</th><th class="r">현재 ERP(월)</th><th class="r">개정 전(연)</th><th class="r">개정 후(연)</th><th class="r">증감</th><th>사유</th></tr>
+{% for k, lbl in FIELDS %}<tr><td>{{ lbl }}</td><td class="r">{{ erp_totals[k]|won }}</td><td class="r">{{ t[k].before|won }}</td><td class="r">{{ t[k].after|won }}</td><td class="r">{{ t[k].delta|signed }}</td><td>{{ t[k].reasons|join(' / ') }}</td></tr>{% endfor %}</table>
+<h2>법령별 기여도</h2>
+<table>{% for c in res.contributions %}<tr><td>{{ c.label }}</td><td class="r">{{ c.annual_delta|signed }}</td></tr>{% endfor %}<tr><td>상호작용</td><td class="r">{{ res.interaction|signed }}</td></tr></table>
+<h2>월별 인건비</h2>
+<table><tr><th>월</th>{% for m in res.monthly %}<th class="r">{{ m.month }}</th>{% endfor %}</tr><tr><td>증감</td>{% for m in res.monthly %}<td class="r">{{ m.delta|won }}</td>{% endfor %}</tr></table>
+<h2>그룹별</h2>
+{% for g, lbl in GROUPS.items() %}<table><tr><th>{{ lbl }}</th><th class="r">인원</th><th class="r">연 증감</th></tr>{% for key, v in res.groups.get(g, {}).items() %}<tr><td>{{ key }}</td><td class="r">{{ v.headcount }}</td><td class="r">{{ v.annual_delta|signed }}</td></tr>{% endfor %}</table>{% endfor %}
+<p style="color:#777">{{ res.notes|join(' · ') }} · 본 자료는 등록된 기준표에 따른 계산 결과이며 최종 판단은 담당 전문가 검토를 거칩니다.</p>
+</body></html>

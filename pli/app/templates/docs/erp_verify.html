@@ -1,0 +1,12 @@
+{% set title = "ERP 변경 검증 보고서" %}{% include "docs/_head.html" %}
+{% set sm = ver.summary %}
+<h2>1. 검증 개요</h2>
+<table><tr><th>검증 기준일</th><td>{{ ver.reference_date }}</td><th>검증 자료</th><td>{{ ver.filename }} ({{ '설정값' if ver.kind == 'SETTINGS' else '급여 결과' }})</td></tr>
+<tr><th>검증 일시</th><td>{{ ver.created_at[:16] }}</td><th>결과</th><td>{% for k, v in sm.get('counts', {}).items() %}{{ M.ERP_VERIFY_RESULTS.get(k, k) }} {{ v }}건 {% endfor %}</td></tr></table>
+<p>본 검증은 고객사가 제공한 ERP 추출 자료를 읽어 비교한 결과이며, 시스템이 ERP를 직접 변경하지 않았습니다.</p>
+<h2>2. 항목별 결과</h2>
+<table><tr><th>항목</th><th>기대값</th><th>실제값</th><th>적용일(기대/실제)</th><th>결과</th><th>비고</th></tr>
+{% for it in ver.items %}<tr><td>{{ it.label or it.item_key }}</td><td>{{ it.expected_value or '-' }}</td><td>{{ it.actual_value or '-' }}</td><td>{{ it.expected_from or '-' }} / {{ it.actual_from or '-' }}</td><td><b>{{ it.result_label }}</b></td><td>{{ it.note or '' }}</td></tr>{% endfor %}</table>
+<h2>3. 후속 조치</h2>
+<ul>{% for it in ver.items if it.result not in ('OK',) %}<li>{{ it.label or it.item_key }}: {{ it.result_label }} — 재확인 후 수정 반영 요청</li>{% else %}<li>모든 항목이 정상 반영되었습니다.</li>{% endfor %}</ul>
+<p style="font-size:11px;color:#777">{{ disclaimer }}</p>

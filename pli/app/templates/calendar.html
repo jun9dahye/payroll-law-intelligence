@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}일정 캘린더{% endblock %}
+{% block content %}
+{% set q = dict(client=client_id or '', assignee=assignee or '') %}
+<div class="page-title"><div><h1>일정 캘린더</h1><div class="sub">{{ start }} ~ {{ end }} · 법령 시행일, 급여 지급·마감일, 조치 기한, 고객 안내 예정일</div></div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('calendar.index', view=view, d=prev_d.isoformat(), **q) }}">◀</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('calendar.index', view=view, **q) }}">오늘</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('calendar.index', view=view, d=next_d.isoformat(), **q) }}">▶</a>
+    <div class="btn-group">{% for k, v in [('month','월'),('week','주'),('list','목록')] %}<a href="{{ url_for('calendar.index', view=k, d=base.isoformat(), **q) }}" class="btn btn-sm {{ 'btn-primary' if view == k else 'btn-outline-primary' }}">{{ v }}</a>{% endfor %}</div></div></div>
+<form class="card p-2 mb-3 d-flex flex-row flex-wrap gap-2 align-items-center"><input type="hidden" name="view" value="{{ view }}"><input type="hidden" name="d" value="{{ base.isoformat() }}">
+  <select name="client" class="form-select form-select-sm" style="width:auto"><option value="">고객사 전체</option>{% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if client_id == c.id }}>{{ c.name }}</option>{% endfor %}</select>
+  <select name="assignee" class="form-select form-select-sm" style="width:auto"><option value="">담당자 전체</option>{% for u in staff %}<option value="{{ u.id }}" {{ 'selected' if assignee == u.id }}>{{ u.name }}</option>{% endfor %}</select>
+  {% for k, v in TYPES.items() %}<label class="small"><input type="checkbox" name="type" value="{{ k }}" {{ 'checked' if k in types }}> <span class="badge-pill ev-{{ k }}">{{ v }}</span></label>{% endfor %}
+  <button class="btn btn-sm btn-secondary">적용</button></form>
+
+{% if view == 'list' %}
+<div class="card"><table class="table mb-0"><thead><tr><th>날짜</th><th>유형</th><th>내용</th><th>비고</th></tr></thead><tbody>
+{% for e in evs %}<tr><td class="text-nowrap {{ 'fw-bold' if e.date == today }}">{{ e.date }}</td><td><span class="badge-pill ev-{{ e.type }}">{{ TYPES[e.type] }}</span></td>
+  <td><a href="{{ e.link }}">{{ e.title }}</a>{% if e.tentative %} <span class="badge-pill tentative">미확정</span>{% endif %}</td><td class="small text-muted">{{ e.sub }}</td></tr>
+{% else %}<tr><td colspan="4">{{ ui.empty('기간 내 일정이 없습니다.') }}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}
+<div class="cal mb-1">{% for w in ['월','화','수','목','금','토','일'] %}<div class="small fw-bold text-center">{{ w }}</div>{% endfor %}</div>
+<div class="cal">{% for d in days %}{% set iso = d.isoformat() %}
+  <div class="d {{ 'out' if view == 'month' and d.month != base.month }} {{ 'today' if iso == today }}" {% if view == 'week' %}style="min-height:300px"{% endif %}>
+    <div class="fw-bold">{{ d.day }}</div>
+    {% for e in by_day.get(iso, [])[: (12 if view == 'week' else 4)] %}<a class="ev ev-{{ e.type }}" href="{{ e.link }}" title="{{ e.title }} · {{ e.sub }}">{{ '✔ ' if e.done }}{{ e.title }}</a>{% endfor %}
+    {% if by_day.get(iso, [])|length > (12 if view == 'week' else 4) %}<a class="small" href="{{ url_for('calendar.index', view='list', d=iso, **q) }}">+{{ by_day[iso]|length - (12 if view == 'week' else 4) }}</a>{% endif %}
+  </div>{% endfor %}</div>
+{% endif %}
+{% endblock %}
