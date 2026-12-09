@@ -11,6 +11,16 @@ from app.extensions import db  # noqa: E402
 from seeds.seed_data import DEMO_PASSWORD, run  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def no_network_mcp(monkeypatch):
+    """테스트에서는 법제처 MCP 실서버를 부르지 않는다. 필요한 테스트가 가짜 응답으로 바꿔 끼운다."""
+    from app.services import lawmcp
+
+    def _blocked(*a, **k):
+        raise lawmcp.McpError("테스트 환경: 네트워크 차단")
+    monkeypatch.setattr(lawmcp, "_post", _blocked)
+
+
 @pytest.fixture()
 def app():
     app = create_app(TestConfig)

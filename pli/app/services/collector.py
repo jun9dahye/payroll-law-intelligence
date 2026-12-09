@@ -1,6 +1,8 @@
 """법령·고시·판례 수집.
 
 채널(collect_sources)
+  MCP    법제처 국가법령정보 MCP(https://www.law.go.kr/lawmcp) — 인증키 불필요.
+         등록된 법령별 현행 시행본(최근 1년)·시행예정 개정을 조회하고, 바뀐 조문(구·신)을 함께 등록한다.
   API    국가법령정보 공동활용 Open API(DRF) — 법령(target=law), 신구법(oldAndNew), 행정규칙(admrul), 판례(prec)
          · 인증키(LAW_API_OC) 필요. 키가 없으면 실행하지 않고 SKIPPED 로 기록한다.
   RSS    기관이 공개한 RSS 주소(관리자가 허용 여부를 확인하고 등록한 경우에만) → 수집 후보(collected_notices)
@@ -26,8 +28,12 @@ DRF_SEARCH = "https://www.law.go.kr/DRF/lawSearch.do"
 DRF_SERVICE = "https://www.law.go.kr/DRF/lawService.do"
 UA = {"User-Agent": "PLI-collector/2.0"}
 
+MCP_RECENT_DAYS = 365  # 현행 시행본은 시행일이 이 기간 안일 때만 '최근 개정'으로 등록
+
 DEFAULT_SOURCES = [
     # code, name, org, method, url, target, query, needs_key, note
+    ("LAW_MCP", "법령 개정·시행예정 (법제처 MCP)", "법제처 국가법령정보센터", "MCP", "https://www.law.go.kr/lawmcp",
+     None, None, None, "인증키 불필요. 등록 법령의 최근 개정·공포 후 시행예정 개정과 바뀐 조문(구·신)을 자동 등록"),
     ("LAW_GO_KR", "현행 법령(개정 이력)", "국가법령정보센터", "API", DRF_SEARCH, "law", None, "LAW_API_OC",
      "법령 목록 → 공포번호 변경 시 신규 개정으로 등록, 신구법 비교 본문 조회"),
     ("LAW_ADMRUL", "행정규칙(고시·지침)", "국가법령정보센터", "API", DRF_SEARCH, "admrul", None, "LAW_API_OC",
@@ -90,6 +96,41 @@ def interval_hours():
         return 24
 
 
+DEFAULT_DAILY_AT = "06:00"
+
+
+def schedule_mode():
+    """DAILY(매일 정해진 시각, 기본) 또는 INTERVAL(N시간마다)."""
+    m = db.session.get(AppMeta, "collect_mode")
+    return m.value if m and m.value in ("DAILY", "INTERVAL") else "DAILY"
+
+
+def daily_at():
+    m = db.session.get(AppMeta, "collect_daily_at")
+    v = m.value if m and m.value else DEFAULT_DAILY_AT
+    return v if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v) else DEFAULT_DAILY_AT
+
+
+def set_schedule(mode, at=None, hours=None):
+    if mode not in ("DAILY", "INTERVAL"):
+        raise ValueError("알 수 없는 수집 방식")
+    if mode == "DAILY":
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", at or ""):
+            raise ValueError("시각은 HH:MM (예: 06:00) 형식으로 입력하세요.")
+        m = db.session.get(AppMeta, "collect_daily_at") or AppMeta(key="collect_daily_at")
+        m.value = at
+        db.session.add(m)
+    else:
+        set_interval_hours(hours)
+    m = db.session.get(AppMeta, "collect_mode") or AppMeta(key="collect_mode")
+    m.value = mode
+    db.session.add(m)
+
+
+def schedule_label():
+    return f"매일 {daily_at()}" if schedule_mode() == "DAILY" else f"{interval_hours()}시간마다"
+
+
 def set_interval_hours(h):
     m = db.session.get(AppMeta, "collect_interval_hours") or AppMeta(key="collect_interval_hours")
     m.value = str(max(1, int(h)))
@@ -113,7 +154,9 @@ def run_source(src, user_id=None, trigger="MANUAL", retry_of=None):
             raise _Skip("자동 수집 불가 채널 — 담당자 직접 등록")
         if src.needs_key and not current_app.config.get(src.needs_key):
             raise _Skip(f"{src.needs_key} 미설정 (.env) — 인증키 발급 후 자동 수집 가능")
-        if src.method == "API":
+        if src.method == "MCP":
+            new, upd, dup = _run_mcp(src, user_id, run)
+        elif src.method == "API":
             new, upd, dup = _run_drf(src, user_id)
         elif src.method == "RSS":
             new, upd, dup = _run_rss(src)
@@ -166,6 +209,116 @@ def _notify_new(src, run):
     for u in User.query.filter(User.role.in_(("ADMIN", "CONSULTANT", "REVIEWER")), User.is_active_flag == 1).all():
         add(u.id, "NEW_LAW", f"[법령 수집] {src.name}: 신규 {run.new_count}건 · 변경 {run.updated_count}건",
             "/laws/?collected=1", f"collect-{run.id}")
+
+
+# ---------------------------------------------------------------- 법제처 MCP (인증키 불필요)
+def _run_mcp(src, user_id, run=None):
+    """등록 법령마다: 기본정보(현행 시행본·시행예정) → 시행일 단위로 개정 건 등록/상태 갱신.
+
+    - 중복 판정 키: mcp:{법령ID}:{시행일자}  (같은 공포본이 여러 날짜에 나눠 시행되면 날짜별로 따로 관리)
+    - 이미 있는 건: 시행일이 지나면 공포 → 시행으로 진행 상태만 이력으로 바꾼다(중복 등록 없음)
+    - 새 건: 바뀐 조문(구·신)을 함께 저장하고 검색 색인에 넣는다. 변경 항목(요율 등) 추출은 담당자 검토 단계에서 한다.
+    """
+    from datetime import timedelta
+
+    new = upd = dup = 0
+    errors = []
+    today = date.today()
+    recent = (today - timedelta(days=MCP_RECENT_DAYS)).isoformat()
+    for s in LawSource.query.filter_by(is_active=1).order_by(LawSource.id).all():
+        if s.law_type in ("고시", "행정해석"):  # MCP 는 법령(법률·시행령·시행규칙)만 제공
+            continue
+        sp = db.session.begin_nested()  # 법령 하나가 실패해도 그 법령 변경만 되돌리고 나머지는 계속
+        try:
+            n, u, d = _mcp_one_law(s, user_id, today, recent, errors)
+            sp.commit()
+            new, upd, dup = new + n, upd + u, dup + d
+        except Exception as e:  # 예상 못 한 응답 형식 등
+            sp.rollback()
+            errors.append(f"{s.law_name}: {type(e).__name__}: {e}")
+    if errors and run is not None:
+        run.error = ("일부 법령 조회 실패: " + " / ".join(errors))[:1000]
+    if errors and not (new or upd or dup):
+        raise CollectError("모든 법령 조회 실패: " + " / ".join(errors[:3]))
+    return new, upd, dup
+
+
+def _mcp_one_law(s, user_id, today, recent, errors):
+    from . import lawmcp, rag
+    from .reanalysis import change_stage
+    new = upd = dup = 0
+    if True:
+        try:
+            info = lawmcp.law_info(s.law_name)
+        except lawmcp.McpError as e:
+            errors.append(f"{s.law_name}: {e}")
+            return 0, 0, 0
+        law_id = str(info.get("법령ID") or "")
+        if not law_id or (info.get("법령명") and not lawmcp.same_name(info["법령명"], s.law_name)):
+            errors.append(f"{s.law_name}: 법령을 찾지 못함")
+            return 0, 0, 0
+        targets = []
+        cur = info.get("현행_시행본") if isinstance(info.get("현행_시행본"), dict) else {}
+        if cur.get("시행일자") and (_fmt(cur["시행일자"]) or "") >= recent:
+            targets.append(("CURRENT", cur["시행일자"], [cur]))
+        by_date = {}
+        for x in info.get("시행예정") if isinstance(info.get("시행예정"), list) else []:
+            if isinstance(x, dict) and x.get("시행일자"):
+                by_date.setdefault(x["시행일자"], []).append(x)
+        targets += [("UPCOMING", d8, xs) for d8, xs in sorted(by_date.items())]
+        for kind, d8, xs in targets:
+            eff = _fmt(d8)
+            key = f"mcp:{law_id}:{d8}"
+            stage = "EFFECTIVE" if eff <= today.isoformat() else "PROMULGATED"
+            prom = ",".join(sorted({str(x["공포번호"]) for x in xs if x.get("공포번호")}))[:40]
+            am = LawAmendment.query.filter_by(law_key=key).first()
+            if am:
+                if change_stage(am, stage, user_id, "법제처 MCP 수집 반영", "COLLECT", effective_on=eff):
+                    upd += 1
+                else:
+                    dup += 1
+                continue
+            if prom and LawAmendment.query.filter_by(source_id=s.id, promulgation_no=prom, effective_on=eff).first():
+                dup += 1  # 같은 개정이 다른 경로(수동·API)로 이미 등록됨
+                continue
+            try:
+                diff = (lawmcp.current_changes(s.law_name, d8) if kind == "CURRENT"
+                        else lawmcp.upcoming_changes(s.law_name, d8))
+            except lawmcp.McpError as e:
+                errors.append(f"{s.law_name} {eff}: {e}")
+                continue
+            arts = lawmcp.articles_from(diff)
+            link = diff.get("출처") if isinstance(diff.get("출처"), str) else None
+            mst = (xs[0].get("mst") or "")
+            url = link if (link or "").startswith("https://") else (
+                f"https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq={mst}&efYd={d8}" if mst else "https://www.law.go.kr")
+            note = lawmcp.diff_note(diff)
+            summary = (diff.get("대비") or {}).get("요약") if not note else None
+            summary = summary if isinstance(summary, dict) else {}
+            gubun = xs[0].get("제개정구분") or "개정"
+            am = LawAmendment(
+                source_id=s.id, law_key=key, title=f"{s.law_name} {gubun} (시행 {eff})"[:200],
+                promulgation_no=prom or None, promulgated_on=_fmt(xs[0].get("공포일자")), effective_on=eff,
+                stage=stage, source_url=url[:500], source_org="법제처 국가법령정보센터", collect_method="MCP",
+                review_status="NEW", created_by=user_id,
+                reason=(f"법제처 MCP 자동 수집 ({'현행 시행본' if kind == 'CURRENT' else '공포 후 시행예정'}) · "
+                        f"공포번호 {prom or '-'} · 신설 {summary.get('신설', 0)}·개정 {summary.get('개정', 0)}·"
+                        f"삭제 {summary.get('삭제', 0)}개 조"
+                        + (" · 아직 시행 전(시행일부터 적용)" if stage == "PROMULGATED" else "")
+                        + (f" · 변경 조문 자동 대비 불가({note}) — 원문 링크에서 확인 필요" if note else "")))
+            db.session.add(am)
+            db.session.flush()
+            seen = set()
+            for ref, title, before, after, _kind in arts:
+                if ref in seen:
+                    continue
+                seen.add(ref)
+                am.articles.append(LawArticle(article_ref=ref[:60], text_before=before, text_after=after))
+            db.session.flush()
+            for a in am.articles:
+                rag.index_article(a)
+            new += 1
+    return new, upd, dup
 
 
 # ---------------------------------------------------------------- DRF (국가법령정보)

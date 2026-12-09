@@ -31,7 +31,7 @@
         <dt class="col-4">적용 대상</dt><dd class="col-8">{{ am.target_scope or '-' }}</dd>
         <dt class="col-4">예외</dt><dd class="col-8">{{ am.exceptions or '-' }}</dd>
         <dt class="col-4">경과조치</dt><dd class="col-8">{{ am.transitional or '-' }}</dd>
-        <dt class="col-4">수집 방식</dt><dd class="col-8">{{ '자동(Open API)' if am.collect_method == 'API' else '수동 등록' }}</dd>
+        <dt class="col-4">수집 방식</dt><dd class="col-8">{{ {'API': '자동(Open API)', 'MCP': '자동(법제처 MCP)'}.get(am.collect_method, '수동 등록') }}</dd>
         {% if am.law_key %}<dt class="col-4">중복 키</dt><dd class="col-8 text-muted">{{ am.law_key }}</dd>{% endif %}
       </dl>
     </div>

@@ -3,7 +3,7 @@
 {% block title %}법령 모니터링{% endblock %}
 {% block content %}
 <div class="page-title"><div><h1>법령 모니터링</h1><div class="sub">Payroll 관련 법령·고시·행정해석 개정사항 ·
-    마지막 수집 {% if last_run %}{{ last_run.started_at[:16] }} ({{ {'SUCCESS':'성공','FAILED':'실패','SKIPPED':'건너뜀','RUNNING':'실행 중'}.get(last_run.status) }}){% else %}기록 없음{% endif %} · 주기 {{ interval }}시간</div></div>
+    마지막 수집 {% if last_run %}{{ last_run.started_at[:16] }} ({{ {'SUCCESS':'성공','FAILED':'실패','SKIPPED':'건너뜀','RUNNING':'실행 중'}.get(last_run.status) }}){% else %}기록 없음{% endif %} · 자동 수집 {{ interval }}</div></div>
   <div class="d-flex gap-2">
     <a href="{{ url_for('laws.monitor') }}" class="btn btn-outline-secondary btn-sm">수집 현황·이력{% if new_candidates %} <span class="badge bg-danger">{{ new_candidates }}</span>{% endif %}</a>
     {% if current_user.role != 'VIEWER' %}<a href="{{ url_for('laws.new') }}" class="btn btn-primary btn-sm">+ 개정 법령 등록</a>{% endif %}

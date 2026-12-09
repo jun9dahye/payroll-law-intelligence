@@ -5,17 +5,20 @@
 {% set admin = current_user.role == 'ADMIN' %}
 <div class="page-title"><div><h1>법령 자동 모니터링</h1>
   <div class="sub">마지막 실행 {% if last %}{{ last.started_at[:16] }} · {{ {'SUCCESS':'성공','FAILED':'실패','SKIPPED':'건너뜀','RUNNING':'실행 중'}.get(last.status) }}{% else %}없음{% endif %}
-    · 주기 {{ interval }}시간 · 스케줄러 {{ '켜짐' if scheduler_on else '꺼짐(PLI_SCHEDULER=1 로 활성화)' }}</div></div>
+    · 자동 수집 {{ schedule_label }} · 스케줄러 {{ '켜짐' if scheduler_on else '꺼짐(PLI_SCHEDULER=1 로 활성화)' }}</div></div>
   <div class="d-flex gap-2"><a href="{{ url_for('laws.index') }}" class="btn btn-sm btn-outline-secondary">← 법령 목록</a>
   {% if admin %}<form method="post" action="{{ url_for('laws.run_collect') }}" data-loading="수집 중…">{{ ui.csrf() }}<button class="btn btn-sm btn-primary">지금 수집 실행</button></form>{% endif %}</div>
 </div>
-{% if not key_set %}<div class="notice-box warn mb-3"><b>국가법령정보 Open API 인증키(LAW_API_OC)가 설정되지 않았습니다.</b> API 채널은 실행 시 '건너뜀'으로 기록됩니다.
-  open.law.go.kr 에서 OC 를 발급받아 <code>.env</code> 의 <code>LAW_API_OC</code> 에 넣으면 자동 수집이 동작합니다. 그 전까지는 수동 등록으로 운영합니다.</div>{% endif %}
+{% if not key_set %}<div class="notice-box mb-3">법령 개정·시행예정은 <b>법제처 MCP 채널(인증키 불필요)</b>로 자동 수집합니다.
+  행정규칙(고시)·판례 채널은 국가법령정보 Open API 인증키(<code>LAW_API_OC</code>)가 있어야 동작하며, 없으면 '건너뜀'으로 기록됩니다.</div>{% endif %}
 
 <form method="post" action="{{ url_for('laws.collect_settings') }}" class="card mb-3">{{ ui.csrf() }}
   <div class="card-header d-flex justify-content-between align-items-center"><span>수집 채널</span>
-    {% if admin %}<div class="d-flex gap-2 align-items-center"><label class="small text-nowrap">수집 주기(시간)</label>
-      <input type="number" name="interval_hours" min="1" max="168" value="{{ interval }}" class="form-control form-control-sm" style="width:90px">
+    {% if admin %}<div class="d-flex gap-2 align-items-center flex-wrap">
+      <label class="small text-nowrap"><input type="radio" name="mode" value="DAILY" {{ 'checked' if mode == 'DAILY' }}> 매일</label>
+      <input type="time" name="daily_at" value="{{ daily_at }}" class="form-control form-control-sm" style="width:110px">
+      <label class="small text-nowrap ms-2"><input type="radio" name="mode" value="INTERVAL" {{ 'checked' if mode == 'INTERVAL' }}> 매</label>
+      <input type="number" name="interval_hours" min="1" max="168" value="{{ interval }}" class="form-control form-control-sm" style="width:70px"><span class="small">시간마다</span>
       <button class="btn btn-sm btn-secondary">설정 저장</button></div>{% endif %}</div>
   <table class="table mb-0"><thead><tr><th>사용</th><th>채널</th><th>기관</th><th>방식</th><th>필요 설정</th><th>비고</th></tr></thead><tbody>
   {% for s in sources %}<tr>

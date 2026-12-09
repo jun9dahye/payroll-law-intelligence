@@ -25,7 +25,7 @@ class LawStageHistory(db.Model):
     actor = db.relationship("User")
 
 
-COLLECT_METHODS = {"API": "공식 Open API", "RSS": "공식 RSS(허용 확인 필요)", "MANUAL": "담당자 수동 등록"}
+COLLECT_METHODS = {"MCP": "법제처 MCP(인증키 불필요)", "API": "공식 Open API", "RSS": "공식 RSS(허용 확인 필요)", "MANUAL": "담당자 수동 등록"}
 
 
 class CollectSource(TimestampMixin, db.Model):

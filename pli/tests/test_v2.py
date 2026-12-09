@@ -80,13 +80,16 @@ def test_collect_without_key_is_skipped_and_retry(as_user):
     c = as_user("admin")
     c.post("/laws/collect")
     runs = CollectionRun.query.all()
-    assert runs and all(r.status == "SKIPPED" for r in runs)
-    assert any("LAW_API_OC" in (r.error or "") for r in runs)
-    c.post(f"/laws/collect/{runs[0].id}/retry")
-    assert CollectionRun.query.filter_by(retry_of=runs[0].id).one().attempt == 2
-    c.post("/laws/collect/settings", data={"interval_hours": "6", "enabled": ["LAW_GO_KR"]})
-    from app.services.collector import interval_hours
-    assert interval_hours() == 6
+    others = [r for r in runs if r.source_code != "LAW_MCP"]
+    assert others and all(r.status == "SKIPPED" for r in others)
+    assert any("LAW_API_OC" in (r.error or "") for r in others)
+    mcp_run = next(r for r in runs if r.source_code == "LAW_MCP")
+    assert mcp_run.status == "FAILED" and "네트워크 차단" in mcp_run.error  # 연결 실패는 실패로 기록 → 재시도 가능
+    c.post(f"/laws/collect/{others[0].id}/retry")
+    assert CollectionRun.query.filter_by(retry_of=others[0].id).one().attempt == 2
+    c.post("/laws/collect/settings", data={"mode": "INTERVAL", "interval_hours": "6", "enabled": ["LAW_GO_KR"]})
+    from app.services.collector import interval_hours, schedule_mode
+    assert interval_hours() == 6 and schedule_mode() == "INTERVAL"
     c = as_user("consult1")
     assert c.post("/laws/collect").status_code == 403
 
@@ -361,3 +364,141 @@ def test_dashboard_kpis_link_to_filtered_lists(as_user):
         assert frag in html, frag
     assert c.get("/actions/?view=list&overdue=1").status_code == 200
     assert c.get("/comms/?status=SENT_MANUAL&reply=NONE").status_code == 200
+
+
+# ---------------------------------------------------------------- 법제처 MCP 수집 · 매일 정시 실행
+def _fake_mcp(monkeypatch, today_iso):
+    """국민연금법만 응답하는 가짜 MCP 서버 (실제 응답 구조를 따른 축약본)."""
+    from app.services import lawmcp
+    calls = []
+    info = {"법령명": "국민연금법", "법령ID": "001781",
+            "현행_시행본": {"시행일자": today_iso.replace("-", ""), "공포일자": "20261020", "공포번호": "22096",
+                        "제개정구분": "일부개정", "mst": "291347"},
+            "시행예정": [{"시행일자": "20270101", "공포일자": "20260526", "공포번호": "21689",
+                      "제개정구분": "일부개정", "mst": "286165"},
+                     {"시행일자": "20270101", "공포일자": "20261020", "공포번호": "22096",
+                      "제개정구분": "일부개정", "mst": "291347"}]}
+    diff = {"출처": "https://www.law.go.kr/LSW/lsInfoP.do?lsiSeq=291347&efYd=20270101",
+            "대비": {"요약": {"신설": 1, "개정": 1, "삭제": 0}, "변경조문": [
+                {"구분": "개정", "조문": "제18조(군 복무기간에 대한 가입기간 추가 산입)",
+                 "바뀐_부분": [{"위치": "제1항", "구": "복무기간(12개월을 초과하면 12개월로 한다)을 산입한다.",
+                             "신": "복무기간을 산입한다."}]},
+                {"구분": "신설", "조문": "제100조의6(연금보험료 지원금의 환수)", "신": "① 지원금을 환수할 수 있다."}]}}
+
+    def fake_call(tool, args, retries=2):
+        calls.append((tool, args))
+        if args.get("law_name") != "국민연금법":
+            raise lawmcp.McpError("법령 없음")
+        return info if tool == "get_law_info" else diff
+    monkeypatch.setattr(lawmcp, "call", fake_call)
+    return info, calls
+
+
+def test_mcp_collects_current_and_upcoming_without_key(app, monkeypatch):
+    from datetime import date
+    from app.services import collector
+    _fake_mcp(monkeypatch, date.today().isoformat())
+    new, runs = collector.collect(None, "SCHEDULE", codes=["LAW_MCP"])
+    run = runs[0]
+    assert run.status == "SUCCESS" and new == 2 and "일부 법령 조회 실패" in run.error
+    up = LawAmendment.query.filter_by(law_key="mcp:001781:20270101").one()
+    assert up.stage == "PROMULGATED" and up.promulgation_no == "21689,22096" and up.collect_method == "MCP"
+    assert up.review_status == "NEW" and up.source_url.startswith("https://www.law.go.kr")
+    refs = {a.article_ref: a for a in up.articles}
+    assert set(refs) == {"제18조", "제100조의6"} and "12개월" in refs["제18조"].text_before
+    assert refs["제100조의6"].text_after.startswith("①")
+    assert not up.change_items  # 요율 등 변경 항목은 담당자 검토 전 자동 생성·반영하지 않음
+    # 다시 실행해도 중복 등록 없음
+    new2, runs2 = collector.collect(None, "SCHEDULE", codes=["LAW_MCP"])
+    assert new2 == 0 and runs2[0].dup_count == 2
+    assert LawAmendment.query.filter(LawAmendment.law_key.like("mcp:%")).count() == 2
+
+
+def test_mcp_moves_stage_to_effective_when_date_passes(app, monkeypatch):
+    from app.services import collector
+    info, _ = _fake_mcp(monkeypatch, "2026-12-01")
+    collector.collect(None, "SCHEDULE", codes=["LAW_MCP"])
+    up = LawAmendment.query.filter_by(law_key="mcp:001781:20270101").one()
+    # 시행일이 지나 현행 시행본이 된 상황
+    info["현행_시행본"] = {**info["시행예정"][0]}
+    info["시행예정"] = []
+    import app.services.collector as col
+    real_date = col.date
+
+    class FakeDate(real_date):
+        @classmethod
+        def today(cls):
+            return real_date(2027, 1, 2)
+    monkeypatch.setattr(col, "date", FakeDate)
+    _, runs = collector.collect(None, "SCHEDULE", codes=["LAW_MCP"])
+    db.session.refresh(up)
+    assert up.stage == "EFFECTIVE" and runs[0].updated_count == 1
+    h = LawStageHistory.query.filter_by(amendment_id=up.id).order_by(LawStageHistory.id.desc()).first()
+    assert h.from_stage == "PROMULGATED" and h.to_stage == "EFFECTIVE" and h.source == "COLLECT"
+
+
+def test_daily_schedule_runs_once_at_six_and_catches_up(app):
+    from datetime import datetime
+    from app.models import AppMeta
+    from app.services.collector import daily_at, schedule_mode
+    from app.services.scheduler import collect_due
+    assert schedule_mode() == "DAILY" and daily_at() == "06:00"  # 기본값
+
+    def set_last(v):
+        m = db.session.get(AppMeta, "collect_last_run") or AppMeta(key="collect_last_run")
+        m.value = v
+        db.session.add(m)
+        db.session.commit()
+    set_last("2026-12-08T06:00:30")
+    assert not collect_due(datetime(2026, 12, 9, 5, 59))   # 6시 전: 실행 안 함
+    assert collect_due(datetime(2026, 12, 9, 6, 0))        # 6시 정각: 실행
+    set_last("2026-12-09T06:00:20")
+    assert not collect_due(datetime(2026, 12, 9, 6, 1))    # 오늘 이미 실행: 다시 안 함
+    assert not collect_due(datetime(2026, 12, 9, 23, 0))
+    set_last("2026-12-07T06:00:00")
+    assert collect_due(datetime(2026, 12, 9, 9, 30))       # 6시에 꺼져 있었으면 켜진 뒤 따라잡기
+
+
+def test_schedule_settings_validation(as_user):
+    c = as_user("admin")
+    from app.services.collector import daily_at, schedule_label
+    c.post("/laws/collect/settings", data={"mode": "DAILY", "daily_at": "07:30", "interval_hours": "24",
+                                           "enabled": ["LAW_MCP"]})
+    assert daily_at() == "07:30" and schedule_label() == "매일 07:30"
+    c.post("/laws/collect/settings", data={"mode": "DAILY", "daily_at": "25:99", "interval_hours": "24",
+                                           "enabled": ["LAW_MCP"]})
+    assert daily_at() == "07:30"
+    html = c.get("/laws/monitor").get_data(as_text=True)
+    assert "매일 07:30" in html and "법제처 MCP" in html
+
+
+def test_mcp_unusual_response_isolated_per_law(app, monkeypatch):
+    """한 법령 응답이 '확인 불가'·이상 형식이어도 그 법령만 영향받고 나머지는 계속 수집한다."""
+    from app.services import collector, lawmcp
+    info, _ = _fake_mcp(monkeypatch, "2026-12-01")
+    base = lawmcp.call
+
+    def call2(tool, args, retries=2):
+        if args.get("law_name") == "고용보험법":
+            if tool == "get_law_info":
+                return {"법령명": "고용보험법", "법령ID": "9", "현행_시행본": None,
+                        "시행예정": [{"시행일자": "20280101", "공포번호": "1", "제개정구분": "일부개정"}]}
+            return {"대비": "확인 불가"}
+        if args.get("law_name") == "근로기준법":  # 첫 날짜는 정상, 둘째 날짜에서 예상 못 한 오류
+            if tool == "get_law_info":
+                return {"법령명": "근로기준법", "법령ID": "8", "시행예정": [
+                    {"시행일자": "20270101", "공포번호": "2"}, {"시행일자": "20270610", "공포번호": "3"}]}
+            if args.get("ef_yd") == "20270610":
+                raise RuntimeError("예상 못 한 형식")
+            return {"대비": {"변경조문": []}}
+        if args.get("law_name") == "최저임금법":
+            return {"법령명": "최저임금법", "법령ID": "7", "시행예정": "형식 오류"}
+        return base(tool, args, retries)
+    monkeypatch.setattr(lawmcp, "call", call2)
+    new, runs = collector.collect(None, "SCHEDULE", codes=["LAW_MCP"])
+    assert runs[0].status == "SUCCESS" and new == 3  # 국민연금법 현행·예정 + 고용보험법
+    assert "근로기준법: RuntimeError" in runs[0].error
+    assert not LawAmendment.query.filter(LawAmendment.law_key.like("mcp:8:%")).first()  # 근로기준법은 통째로 되돌림
+    emp = LawAmendment.query.filter_by(law_key="mcp:9:20280101").one()
+    assert not emp.articles and "확인 불가" in emp.reason
+    assert LawAmendment.query.filter_by(law_key="mcp:001781:20270101").one()

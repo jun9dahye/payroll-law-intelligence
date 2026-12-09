@@ -63,6 +63,24 @@ def register_cli(app):
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         click.echo(f"{len(lines) - 2}개 계정 비밀번호 변경 → {path}")
 
+    @app.cli.command("set-password")
+    @click.argument("employee_no")
+    def set_password_cmd(employee_no):
+        """한 계정의 비밀번호를 직접 정한다(입력 내용은 화면에 보이지 않음). 실패 횟수·잠금도 풀린다."""
+        from .models import User
+        from .services.audit import log
+        u = User.query.filter_by(employee_no=employee_no).first()
+        if not u:
+            raise click.ClickException(f"계정 '{employee_no}' 이 없습니다.")
+        pw = click.prompt("새 비밀번호(8자 이상)", hide_input=True, confirmation_prompt="한 번 더 입력")
+        if len(pw) < 8:
+            raise click.ClickException("8자 이상이어야 합니다.")
+        u.set_password(pw)
+        u.failed_login, u.locked_until = 0, None
+        log("PASSWORD_RESET", "user", u.id, None, {"by": "cli-set"})
+        db.session.commit()
+        click.echo(f"'{employee_no}' 비밀번호를 바꿨습니다. 이제 이 비밀번호로 로그인하세요.")
+
     @app.cli.command("notify")
     def notify_cmd():
         """오늘 기준 알림 생성."""

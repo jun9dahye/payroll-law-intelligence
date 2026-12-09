@@ -44,7 +44,7 @@ def index():
     if request.args.get("fav"):
         rows = [r for r in rows if r.id in favs]
     return render_template("laws/index.html", rows=rows, stage=stage, domain=domain, kw=kw, sort=sort, favs=favs,
-                           last_run=collector.last_run(), interval=collector.interval_hours(),
+                           last_run=collector.last_run(), interval=collector.schedule_label(),
                            DISPLAY_STAGES=DISPLAY_STAGES,
                            new_candidates=CollectedNotice.query.filter_by(status="NEW").count())
 
@@ -412,6 +412,8 @@ def monitor():
              .limit(100).all())
     return render_template("laws/monitor.html", sources=CollectSource.query.order_by(CollectSource.id).all(),
                            runs=runs, cands=cands, interval=collector.interval_hours(), last=collector.last_run(),
+                           mode=collector.schedule_mode(), daily_at=collector.daily_at(),
+                           schedule_label=collector.schedule_label(),
                            status=status, key_set=bool(current_app.config.get("LAW_API_OC")),
                            scheduler_on=bool(current_app.config.get("SCHEDULER")))
 
@@ -446,20 +448,22 @@ def retry_collect(run_id):
 @bp.route("/collect/settings", methods=["POST"])
 @role_required("ADMIN")
 def collect_settings():
+    mode = request.form.get("mode") or "DAILY"
     try:
         h = int(request.form.get("interval_hours") or 24)
         if not 1 <= h <= 168:
-            raise ValueError
-    except ValueError:
-        flash("수집 주기는 1~168시간 사이로 입력하세요.", "danger")
+            raise ValueError("수집 주기는 1~168시간 사이로 입력하세요.")
+        collector.set_schedule(mode, request.form.get("daily_at"), h)
+    except ValueError as e:
+        flash(str(e) if str(e) else "입력값을 확인하세요.", "danger")
         return redirect(url_for("laws.monitor"))
-    collector.set_interval_hours(h)
     enabled = set(request.form.getlist("enabled"))
     for src in CollectSource.query.all():
         src.is_enabled = int(src.code in enabled)
-    log("SETTINGS", "collect_sources", None, after={"interval_hours": h, "enabled": sorted(enabled)})
+    log("SETTINGS", "collect_sources", None, after={"mode": mode, "daily_at": request.form.get("daily_at"),
+                                                    "interval_hours": h, "enabled": sorted(enabled)})
     db.session.commit()
-    flash(f"수집 주기 {h}시간, 활성 채널 {len(enabled)}개로 저장했습니다.", "success")
+    flash(f"수집 일정 '{collector.schedule_label()}', 활성 채널 {len(enabled)}개로 저장했습니다.", "success")
     return redirect(url_for("laws.monitor"))
 
 
